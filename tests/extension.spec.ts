@@ -634,7 +634,15 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       const openSettings = popupPage.getByRole('button', { name: 'Settings' });
       const back = popupPage.getByRole('button', { name: 'Back' });
       const rateLink = popupPage.getByRole('link', { name: 'Rate Pickwright' });
+      const emptyMessage = popupPage.getByText('No locators yet');
       const bodyHeight = async () => (await popupPage.locator('.body').boundingBox())!.height;
+      const storedHistory = () =>
+        popupPage.evaluate(
+          async () =>
+            (await chrome.storage.local.get<Record<string, unknown[]>>('pickwright_history'))[
+              'pickwright_history'
+            ],
+        );
 
       await expect(historyToggle).toBeVisible();
       const expandedHeight = await bodyHeight();
@@ -655,14 +663,29 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       await back.click();
       await historyToggle.click();
 
+      const entries = await storedHistory();
       await openSettings.click();
       const historyGroup = popupPage.getByRole('radiogroup', { name: 'History' });
       await historyGroup.getByRole('radio', { name: 'Off' }).click();
+      await expect.poll(storedHistory).toEqual([]);
+      await back.click();
+      await expect(historyToggle).toBeHidden();
+      // The last picked locator is still shown, so the empty message would contradict it.
+      await expect(popupPage.locator('.result')).toBeVisible();
+      await expect(emptyMessage).toBeHidden();
+
       await popupPage.reload();
+      await expect(emptyMessage).toBeVisible();
       await expect(historyToggle).toBeHidden();
       expect(await bodyHeight()).toBeLessThan(200);
       await openSettings.click();
       expect(await bodyHeight()).toBeCloseTo(200, 0);
+
+      // Entries left behind by a failed clear stay out of the list while history is off.
+      await popupPage.evaluate((h) => chrome.storage.local.set({ pickwright_history: h }), entries);
+      await popupPage.reload();
+      await expect(popupPage.locator('.result')).toBeVisible();
+      await expect(historyToggle).toBeHidden();
     } finally {
       // Settings and the collapsed state persist in this worker-scoped context.
       await popupPage.evaluate(async () => {
