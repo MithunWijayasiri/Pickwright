@@ -140,16 +140,6 @@ body.panel {
   max-height: none;
 }
 
-.resized .settings {
-  flex: 1;
-  min-height: 0;
-}
-
-.resized .set-list {
-  flex: 1;
-  max-height: none;
-}
-
 .pw {
   display: flex;
   flex-direction: column;
@@ -769,12 +759,14 @@ body.panel {
 
 /* ---------- Settings view ---------- */
 .settings {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .set-list {
-  max-height: 500px;
+  flex: 1;
   overflow-y: auto;
 }
 

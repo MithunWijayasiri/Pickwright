@@ -459,4 +459,52 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       await popupPage.close();
     }
   });
+
+  test('settings keep the height of the main view, down to a usable minimum', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    await page.locator('#testid-button').click();
+    await expect(page.locator('#pickwright-highlight')).toBeHidden();
+
+    const popupPage = await extensionContext.newPage();
+    try {
+      await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+      const historyToggle = popupPage.getByRole('button', { name: 'History' });
+      const openSettings = popupPage.getByRole('button', { name: 'Settings' });
+      const back = popupPage.getByRole('button', { name: 'Back' });
+      const rateLink = popupPage.getByRole('link', { name: 'Rate Pickwright' });
+      const bodyHeight = async () => (await popupPage.locator('.body').boundingBox())!.height;
+
+      await expect(historyToggle).toBeVisible();
+      const expandedHeight = await bodyHeight();
+      await openSettings.click();
+      expect(await bodyHeight()).toBeCloseTo(expandedHeight, 0);
+      await back.click();
+
+      await historyToggle.click();
+      const collapsedHeight = await bodyHeight();
+      expect(collapsedHeight).toBeLessThan(expandedHeight);
+      await openSettings.click();
+      expect(await bodyHeight()).toBeCloseTo(collapsedHeight, 0);
+
+      // The list scrolls inside that height, so the last row and the footer stay reachable.
+      await popupPage.getByRole('link', { name: 'View on GitHub' }).scrollIntoViewIfNeeded();
+      await expect(popupPage.getByRole('link', { name: 'View on GitHub' })).toBeInViewport();
+      await expect(rateLink).toBeInViewport();
+      await back.click();
+      await historyToggle.click();
+
+      await openSettings.click();
+      await popupPage.getByRole('radio', { name: 'Off' }).first().click();
+      await popupPage.reload();
+      await expect(historyToggle).toBeHidden();
+      expect(await bodyHeight()).toBeLessThan(200);
+      await openSettings.click();
+      expect(await bodyHeight()).toBeCloseTo(200, 0);
+      await popupPage.getByRole('radio', { name: 'Keep' }).click();
+    } finally {
+      await popupPage.close();
+    }
+  });
 });

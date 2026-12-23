@@ -78,7 +78,7 @@ E2E note: a popup opened via `extensionContext.newPage()` becomes the active tab
 - **Settings** (`src/shared/settings.ts`): `chrome.storage.local` key `pickwright_settings`, read by background + popup + content. `copyOnPick` (default on): content copies the picked locator to the clipboard (multi-pick: the whole list, on stop); off → toast says `Picked`, not `Copied`. `historyMode`: `keep` / `autoClear` (wipe on browser startup) / `off` (never record). `getSettings` merges over `DEFAULT_SETTINGS`.
 - **`historyMode` enforced in `storage.ts`:** `addToHistory` no-ops when `off`; `chrome.runtime.onStartup` (background) calls `clearHistory` when `autoClear`.
 - **Theme + history collapse are popup-only** (`localStorage` keys `pw-theme`, `dark` default; `pw-history-collapsed`) — NOT in `settings.ts` (`localStorage` unavailable in background worker). Theme applied via `data-theme` on `<html>`.
-- Popup `view` state: `main` / `settings`; settings uses generic `Segmented` radiogroup. Turning `historyMode` off also clears existing entries immediately.
+- Popup `view` state: `main` / `settings`; settings uses generic `Segmented` radiogroup. Settings height = main view height at open (`openSettings`, clamped 200–560px), list scrolls inside; resized panel ignores it and fills the window. Turning `historyMode` off also clears existing entries immediately.
 
 ### Picking mechanism (`src/content/`)
 
