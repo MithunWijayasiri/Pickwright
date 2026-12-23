@@ -10,9 +10,14 @@ Changing structure, build, deploy or design system → update this file in the s
 
 ## Build and deploy
 
-- `base` comes from `SITE_BASE`: Pages workflow sets `/Pickwright`, Vercel (Root Directory `sites`) leaves it unset → `/`. Asset URLs go through `import.meta.env.BASE_URL`, trailing slash stripped first. Hard-coded `/assets/...` breaks only the Pages build.
+- `base` comes from `SITE_BASE`: Pages workflow sets `/Pickwright`, Vercel (Root Directory `sites`) leaves it unset → `/`. Asset and internal links start with `BASE` (`src/base.ts`). Hard-coded `/assets/...` breaks only the Pages build. Section links are `${BASE}/#id`, so they also work from `/changelog/`.
 - Canonical/OG URLs are the constant `https://mithunwijayasiri.github.io/Pickwright/` on both hosts.
 - Public assets: `sites/public/assets/`, incl. README banner. `og.png` URL must stay `/assets/og.png` (store listings link it).
+
+## Changelog
+
+- `src/data/changelog/v<version>.md`: one hand-written file per release, from v1.0.3 (first store release). `src/pages/changelog.astro` sorts them by version, shows the latest 3 in full and collapses the rest.
+- After a release: add the file with `date: September 30, 2026` style frontmatter + user-facing notes from the published GitHub release. Heading and release link are generated.
 
 ## Design
 
