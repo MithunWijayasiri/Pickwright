@@ -67,8 +67,7 @@ async function autoFitWindow(): Promise<void> {
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
   const fit = async () => {
-    // Minimized windows report bogus outer dimensions (e.g. 160x28 on Windows),
-    // and updates while hidden defer their resize event until the window shows again.
+    // Minimized windows report bogus outer sizes; hidden ones defer resize events until shown.
     if (stopped || document.hidden || outerHeight < innerHeight) return false;
     const { state } = await chrome.windows.getCurrent();
     if (stopped || document.hidden || state !== 'normal' || outerHeight < innerHeight) return false;
@@ -84,8 +83,7 @@ async function autoFitWindow(): Promise<void> {
     return true;
   };
 
-  // Ignore resizes (including width) until the window settles; deferred resize
-  // events from before hiding or restoring arrive right after becoming visible.
+  // Ignores all resizes for FIT_SETTLE_MS: deferred ones arrive right after the window shows.
   const settle = (refit: boolean) => {
     clearTimeout(settleTimer);
     restoredAt = performance.now();
@@ -109,7 +107,7 @@ async function autoFitWindow(): Promise<void> {
     if (document.hidden) return;
     const now = performance.now();
     if (now < settleUntil) return;
-    // Fits after the first never change the width, so a width change is always the user's.
+    // Only the first fit sets the width; later width changes come from the user.
     const widthChanged =
       fittedWidth !== undefined && Math.abs(outerWidth - fittedWidth) > ROUNDING_SLACK;
     if (!widthChanged && now - fittedAt < FIT_SETTLE_MS) return;

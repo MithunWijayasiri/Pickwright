@@ -593,7 +593,7 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
-  test('detached panel ignores a deferred resize when becoming visible again', async ({
+  test('detached panel ignores a resize right after visibilitychange', async ({
     extensionContext,
     extensionId,
   }) => {
@@ -608,8 +608,7 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       // Let the initial auto-fit settle so resize detection is active.
       await panel.waitForTimeout(400);
 
-      // Becoming visible delivers any resize deferred while hidden/minimized;
-      // it must not switch the panel out of auto-fit.
+      // Simulates the event order on restore; the window is never really hidden here.
       await panel.evaluate(() => {
         document.dispatchEvent(new Event('visibilitychange'));
         window.dispatchEvent(new Event('resize'));
