@@ -634,6 +634,7 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       const openSettings = popupPage.getByRole('button', { name: 'Settings' });
       const back = popupPage.getByRole('button', { name: 'Back' });
       const rateLink = popupPage.getByRole('link', { name: 'Rate Pickwright' });
+      const emptyMessage = popupPage.getByText('No locators yet');
       const bodyHeight = async () => (await popupPage.locator('.body').boundingBox())!.height;
 
       await expect(historyToggle).toBeVisible();
@@ -658,7 +659,14 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       await openSettings.click();
       const historyGroup = popupPage.getByRole('radiogroup', { name: 'History' });
       await historyGroup.getByRole('radio', { name: 'Off' }).click();
+      await back.click();
+      await expect(historyToggle).toBeHidden();
+      // The last picked locator is still shown, so the empty message would contradict it.
+      await expect(popupPage.locator('.result')).toBeVisible();
+      await expect(emptyMessage).toBeHidden();
+
       await popupPage.reload();
+      await expect(emptyMessage).toBeVisible();
       await expect(historyToggle).toBeHidden();
       expect(await bodyHeight()).toBeLessThan(200);
       await openSettings.click();

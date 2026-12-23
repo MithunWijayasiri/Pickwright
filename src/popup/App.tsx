@@ -41,8 +41,8 @@ const getInitialTheme = (): Theme =>
 
 const HISTORY_COLLAPSED_KEY = 'pw-history-collapsed';
 
-// Settings take the main view's height. Min: with history off the main view can be a
-// single button row. Max: the browser's 600px popup limit, less the header.
+// Settings take the main view's height. Min: with no locators the main view is too short
+// for settings. Max: the browser's 600px popup limit, less the header.
 const MIN_SETTINGS_HEIGHT = 200;
 const MAX_SETTINGS_HEIGHT = 560;
 
@@ -168,7 +168,7 @@ const App = () => {
       setSettingsState(prev);
       return;
     }
-    // Turning history off wipes existing entries and hides the section.
+    // Turning history off wipes existing entries.
     // Routed through background (see ClearHistoryMessage) so the write shares
     // its writeQueue with addToHistory; onHistoryChange picks up the result.
     if (patch.historyMode === 'off') {
@@ -656,36 +656,37 @@ const App = () => {
               )}
             </div>
 
-            {(multiPickerActive || settings.historyMode !== 'off') &&
-              (history.length > 0 ? (
-                <div className="history">
-                  <button
-                    type="button"
-                    className="history-head"
-                    aria-expanded={!historyCollapsed}
-                    title={historyCollapsed ? 'Expand history' : 'Collapse history'}
-                    onClick={toggleHistory}
-                  >
-                    <span className="history-label">History</span>
-                    <span className="history-count">
-                      {history.length} / {MAX_HISTORY}
-                    </span>
-                    <ChevronIcon className={`group-chevron${historyCollapsed ? '' : ' open'}`} />
-                  </button>
-                  {!historyCollapsed && (
-                    <div className="history-list">
-                      {history.map((entry) =>
-                        isGroupEntry(entry) ? renderGroup(entry) : renderRow(entry),
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : (
+            {history.length > 0 ? (
+              <div className="history">
+                <button
+                  type="button"
+                  className="history-head"
+                  aria-expanded={!historyCollapsed}
+                  title={historyCollapsed ? 'Expand history' : 'Collapse history'}
+                  onClick={toggleHistory}
+                >
+                  <span className="history-label">History</span>
+                  <span className="history-count">
+                    {history.length} / {MAX_HISTORY}
+                  </span>
+                  <ChevronIcon className={`group-chevron${historyCollapsed ? '' : ' open'}`} />
+                </button>
+                {!historyCollapsed && (
+                  <div className="history-list">
+                    {history.map((entry) =>
+                      isGroupEntry(entry) ? renderGroup(entry) : renderRow(entry),
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              !lastLocator && (
                 <div className="empty">
                   <HistoryIcon />
                   <p>No locators yet — pick an element to capture its Playwright locator.</p>
                 </div>
-              ))}
+              )
+            )}
           </>
         )}
       </div>
