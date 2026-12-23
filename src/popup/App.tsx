@@ -121,6 +121,7 @@ const App = () => {
   );
   const [view, setView] = useState<View>('main');
   const bodyRef = useRef<HTMLDivElement>(null);
+  const latestSyncId = useRef(0);
   const [settingsHeight, setSettingsHeight] = useState(MIN_SETTINGS_HEIGHT);
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS);
   const [shortcut, setShortcut] = useState('');
@@ -146,7 +147,10 @@ const App = () => {
   };
 
   const syncPickerState = async () => {
+    // Syncs overlap when the target changes quickly; only the latest one may write state.
+    const syncId = ++latestSyncId.current;
     const response = await sendCommand(MESSAGE_TYPES.GET_PICKER_STATE, getTargetWindowId());
+    if (syncId !== latestSyncId.current) return;
     const sessionId = response?.sessionId ?? null;
     setPickerActive(response?.active ?? false);
     setMultiPickerActive(response?.multi ?? false);

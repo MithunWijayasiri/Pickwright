@@ -403,6 +403,64 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
+  test('detached panel ignores a late picker state from the previous page', async ({
+    extensionContext,
+    extensionId,
+    serverUrl,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    const panelOpened = extensionContext.waitForEvent('page');
+    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
+    const panel = await panelOpened;
+    const otherTab = await extensionContext.newPage();
+
+    try {
+      await otherTab.goto(`${serverUrl}/tests/test-page.html`);
+      const pickButton = panel.getByRole('button', { name: 'Pick element' });
+      await expect(pickButton).toBeVisible();
+
+      // Hold back responses in the panel, so the test decides when they arrive.
+      const control = await panel.evaluateHandle((stateType) => {
+        const state = { hold: true, delivered: 0, held: [] as (() => void)[] };
+        const send = chrome.runtime.sendMessage as (
+          message: { type: string },
+          callback: (response: unknown) => void,
+        ) => void;
+        chrome.runtime.sendMessage = ((
+          message: { type: string },
+          callback: (response: unknown) => void,
+        ) =>
+          send(message, (response) => {
+            if (message.type === stateType && state.hold) {
+              state.held.push(() => callback(response));
+              return;
+            }
+            callback(response);
+            state.delivered++;
+          })) as typeof chrome.runtime.sendMessage;
+        return state;
+      }, MESSAGE_TYPES.GET_PICKER_STATE);
+
+      // The picker is active on this page, then the reload drops it.
+      await page.bringToFront();
+      await expect.poll(() => control.evaluate((s) => s.held.length)).toBeGreaterThan(0);
+      await control.evaluate((s) => void (s.hold = false));
+      await page.reload();
+      await expect.poll(() => control.evaluate((s) => s.delivered)).toBeGreaterThan(0);
+      await expect(pickButton).toBeVisible();
+
+      await control.evaluate(async (s) => {
+        s.held.forEach((deliver) => deliver());
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      expect(await pickButton.isVisible()).toBe(true);
+    } finally {
+      await otherTab.close();
+      await panel.close();
+    }
+  });
+
   test('detached panel layout fills the window after a manual resize', async ({
     extensionContext,
     extensionId,
