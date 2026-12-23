@@ -34,6 +34,7 @@ The Firefox add-on identity (`browser_specific_settings.gecko.id`) and data-coll
    - when `firefox_sign` is `true`, AMO-sign the Firefox build and collect the signed `.xpi`
    - commit the version bump back to the branch and push tag `v<version>`
    - create a GitHub Release with both unsigned ZIPs; include the signed `.xpi` only when `firefox_sign` is `true`
+4. Add `sites/src/data/changelog/v<version>.md` with the release date and user-facing notes (format: `.claude/rules/site.md`), or the release is missing from the site changelog.
 
 ## Notes
 

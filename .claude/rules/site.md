@@ -11,7 +11,7 @@ Changing structure, build, deploy or design system → update this file in the s
 ## Build and deploy
 
 - `base` comes from `SITE_BASE`: Pages workflow sets `/Pickwright`, Vercel (Root Directory `sites`) leaves it unset → `/`. Asset and internal links start with `BASE` (`src/base.ts`). Hard-coded `/assets/...` breaks only the Pages build. Section links are `${BASE}/#id`, so they also work from `/changelog/`.
-- Canonical/OG URLs are the constant `https://mithunwijayasiri.github.io/Pickwright/` on both hosts.
+- Canonical and `og:url` = constant `https://mithunwijayasiri.github.io/Pickwright/` + the page's `path` prop (`Base.astro`), on both hosts. New page → pass `path` with a trailing slash, or it canonicalizes to the home page.
 - Public assets: `sites/public/assets/`, incl. README banner. `og.png` URL must stay `/assets/og.png` (store listings link it).
 
 ## Changelog
