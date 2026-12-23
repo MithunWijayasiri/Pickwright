@@ -403,6 +403,35 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
+  test('double-clicking the window icon opens a single panel', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupUrl = `chrome-extension://${extensionId}/popup.html`;
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(popupUrl);
+    const panels = () =>
+      extensionContext.pages().filter((p) => p.url().startsWith(`${popupUrl}?targetWindow`));
+
+    const closed = popupPage.waitForEvent('close');
+    await popupPage
+      .getByRole('button', { name: 'Open in separate window' })
+      .evaluate((button: HTMLElement) => {
+        button.click();
+        button.click();
+      });
+    await closed;
+
+    try {
+      await expect.poll(() => panels().length).toBeGreaterThan(0);
+      // A second window would open right behind the first.
+      await page.waitForTimeout(500);
+      expect(panels()).toHaveLength(1);
+    } finally {
+      for (const panel of panels()) await panel.close();
+    }
+  });
+
   test('detached panel ignores a late picker state from the previous page', async ({
     extensionContext,
     extensionId,

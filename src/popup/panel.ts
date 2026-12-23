@@ -23,8 +23,14 @@ export const focusTargetWindow = () => {
   if (targetWindowId !== undefined) chrome.windows.update(targetWindowId, { focused: true });
 };
 
+// Never reset: the popup closes once the panel is open.
+let isOpening = false;
+
 /** Focus the open panel, or open one targeting the current window. */
 export async function openPanel(): Promise<void> {
+  // The panel stores its id only after loading, so a double-click would open two.
+  if (isOpening) return;
+  isOpening = true;
   const stored =
     await chrome.storage.session.get<Record<string, number | undefined>>(PANEL_WINDOW_KEY);
   const panelWindowId = stored[PANEL_WINDOW_KEY];
