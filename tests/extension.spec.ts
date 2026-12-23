@@ -593,6 +593,39 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
+  test('detached panel ignores a resize right after visibilitychange', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    const panelOpened = extensionContext.waitForEvent('page');
+    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
+    const panel = await panelOpened;
+
+    try {
+      await expect(panel.locator('.btn-pick-row')).toBeVisible();
+      // Let the initial auto-fit settle so resize detection is active.
+      await panel.waitForTimeout(400);
+
+      // Simulates the event order on restore; the window is never really hidden here.
+      await panel.evaluate(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('resize'));
+      });
+      await expect(panel.locator('body')).not.toHaveClass(/resized/);
+
+      // A manual resize after the restore settles still ends auto-fit.
+      let width = 500;
+      await expect(async () => {
+        await panel.setViewportSize({ width: (width += 10), height: 900 });
+        await expect(panel.locator('body')).toHaveClass(/resized/, { timeout: 200 });
+      }).toPass();
+    } finally {
+      await panel.close();
+    }
+  });
+
   test('history collapses, and stays collapsed when the popup reopens', async ({
     extensionContext,
     extensionId,
