@@ -40,7 +40,7 @@ Build with `npm run build:firefox` before loading the extension.
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22.12+
 - npm 9+
 
 ### Commands
