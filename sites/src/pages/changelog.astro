@@ -1,0 +1,137 @@
+---
+import type { MarkdownInstance } from 'astro';
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+
+const DESCRIPTION = 'What changed in each Pickwright release for Chrome and Firefox.';
+const RELEASE = 'https://github.com/MithunWijayasiri/Pickwright/releases/tag/';
+// Older releases collapse to a single row.
+const EXPANDED = 3;
+
+const files = import.meta.glob<MarkdownInstance<{ date: string }>>('../data/changelog/*.md', { eager: true });
+const releases = Object.entries(files)
+  .map(([path, { frontmatter, Content }]) => ({
+    version: path.slice(path.lastIndexOf('/') + 1, -'.md'.length),
+    date: frontmatter.date,
+    Content,
+  }))
+  .sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }));
+const latest = releases.slice(0, EXPANDED);
+const older = releases.slice(EXPANDED);
+---
+
+<Base title="Changelog - Pickwright" description={DESCRIPTION} shareDescription={DESCRIPTION} path="changelog/">
+  <Nav />
+  <main class="wrap">
+    <h1>Changelog</h1>
+    {
+      latest.map(({ version, date, Content }) => (
+        <section class="release prose">
+          <h2>{version}</h2>
+          <p class="small">
+            {date}. <a href={RELEASE + version}>Release on GitHub</a>
+          </p>
+          <div class="notes">
+            <Content />
+          </div>
+        </section>
+      ))
+    }
+    {
+      older.length > 0 && (
+        <section class="release prose">
+          <h2>Older releases</h2>
+          {older.map(({ version, date, Content }) => (
+            <details>
+              <summary>
+                <h3>{version}</h3>
+                <span class="small">{date}</span>
+              </summary>
+              <div class="notes">
+                <Content />
+                <p class="small">
+                  <a href={RELEASE + version}>Release on GitHub</a>
+                </p>
+              </div>
+            </details>
+          ))}
+        </section>
+      )
+    }
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  main {
+    padding-block: calc(var(--nav-h) + clamp(3rem, 7vw, 5rem)) var(--section-y);
+  }
+
+  h1 {
+    font-size: var(--fs-h2);
+    line-height: 1.12;
+  }
+
+  .release {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+  }
+
+  h2 {
+    margin-bottom: 0.25rem;
+    font-size: var(--fs-lg);
+    color: var(--text);
+  }
+
+  details {
+    border-bottom: 1px solid var(--border);
+  }
+
+  summary {
+    padding-block: 0.85rem;
+    cursor: pointer;
+  }
+
+  summary::marker {
+    color: var(--accent);
+  }
+
+  summary h3 {
+    display: inline;
+    margin: 0 0.75rem 0 0.25rem;
+    color: var(--text);
+  }
+
+  summary:hover h3 {
+    color: var(--accent);
+  }
+
+  .notes {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+
+  details .notes {
+    margin: 0.25rem 0 1.5rem;
+  }
+
+  /* Markdown output carries no scope attribute. */
+  .notes :global(ul) {
+    padding-left: 1.2rem;
+  }
+
+  .notes :global(li + li) {
+    margin-top: 0.75rem;
+  }
+
+  .notes :global(li::marker) {
+    color: var(--accent);
+  }
+
+  .notes :global(strong) {
+    color: var(--text);
+  }
+</style>

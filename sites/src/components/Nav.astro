@@ -1,16 +1,18 @@
 ---
+import { BASE } from '../base';
+
 const REPO = 'https://github.com/MithunWijayasiri/Pickwright';
 const links = [
-  { href: '#ranking', label: 'How it chooses' },
-  { href: '#features', label: 'Features' },
-  { href: '#compare', label: 'Compare' },
+  { href: `${BASE}/#ranking`, label: 'How it chooses' },
+  { href: `${BASE}/#features`, label: 'Features' },
+  { href: `${BASE}/#compare`, label: 'Compare' },
   { href: REPO, label: 'GitHub' },
 ];
 ---
 
 <header class="nav" id="nav">
   <div class="wrap bar">
-    <a class="brand" href="#top">pick<em>wright</em></a>
+    <a class="brand" href={`${BASE}/#top`}>pick<em>wright</em></a>
 
     <div class="menu" id="nav-menu">
       <ul class="links" role="list">
@@ -24,7 +26,7 @@ const links = [
       </ul>
       <div class="actions">
         <a class="btn kofi" href="https://ko-fi.com/mithunwijayasiri" target="_blank" rel="noopener">Ko-fi</a>
-        <a class="btn btn-accent cta" href="#install">Add to browser</a>
+        <a class="btn btn-accent cta" href={`${BASE}/#install`}>Add to browser</a>
       </div>
     </div>
 

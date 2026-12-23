@@ -1,6 +1,9 @@
 ---
+import { BASE } from '../base';
+
 const REPO = 'https://github.com/MithunWijayasiri/Pickwright';
 const links = [
+  { href: `${BASE}/changelog/`, label: 'Changelog' },
   { href: REPO, label: 'GitHub' },
   { href: `${REPO}/blob/master/docs/PRIVACY.md`, label: 'Privacy' },
   { href: 'https://ko-fi.com/mithunwijayasiri', label: 'Support' },
@@ -14,7 +17,7 @@ const links = [
       {
         links.map((l) => (
           <li>
-            <a href={l.href} target="_blank" rel="noopener">
+            <a href={l.href} target={l.href.startsWith('https:') ? '_blank' : undefined} rel="noopener">
               {l.label}
             </a>
           </li>
