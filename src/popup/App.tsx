@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { MESSAGE_TYPES, Message, sendCommand, requestClearHistory } from '../shared/messaging';
 import {
   getHistory,
@@ -25,18 +25,26 @@ import {
   CopyIcon,
   CheckIcon,
   HistoryIcon,
-  GitHubIcon,
+  OpenWindowIcon,
   SettingsIcon,
   BackIcon,
   StackIcon,
   ChevronIcon,
 } from './icons';
+import { isPanel, getTargetWindowId, focusTargetWindow, openPanel, initPanel } from './panel';
 
 type Theme = 'dark' | 'light';
 type View = 'main' | 'settings';
 
 const getInitialTheme = (): Theme =>
   localStorage.getItem('pw-theme') === 'light' ? 'light' : 'dark';
+
+const HISTORY_COLLAPSED_KEY = 'pw-history-collapsed';
+
+// Settings take the main view's height. Min: with history off the main view can be a
+// single button row. Max: the browser's 600px popup limit, less the header.
+const MIN_SETTINGS_HEIGHT = 200;
+const MAX_SETTINGS_HEIGHT = 560;
 
 const IS_FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:');
 const REPO_URL = 'https://github.com/MithunWijayasiri/Pickwright';
@@ -108,7 +116,13 @@ const App = () => {
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [copiedLocator, setCopiedLocator] = useState(false);
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [historyCollapsed, setHistoryCollapsed] = useState(
+    () => localStorage.getItem(HISTORY_COLLAPSED_KEY) === 'true',
+  );
   const [view, setView] = useState<View>('main');
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const latestSyncId = useRef(0);
+  const [settingsHeight, setSettingsHeight] = useState(MIN_SETTINGS_HEIGHT);
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS);
   const [shortcut, setShortcut] = useState('');
 
@@ -119,6 +133,29 @@ const App = () => {
   const applyTheme = (next: Theme) => {
     localStorage.setItem('pw-theme', next);
     setTheme(next);
+  };
+
+  const toggleHistory = () => {
+    localStorage.setItem(HISTORY_COLLAPSED_KEY, String(!historyCollapsed));
+    setHistoryCollapsed(!historyCollapsed);
+  };
+
+  const openSettings = () => {
+    const mainHeight = bodyRef.current?.getBoundingClientRect().height ?? 0;
+    setSettingsHeight(Math.min(Math.max(mainHeight, MIN_SETTINGS_HEIGHT), MAX_SETTINGS_HEIGHT));
+    setView('settings');
+  };
+
+  const syncPickerState = async () => {
+    // Syncs overlap when the target changes quickly; only the latest one may write state.
+    const syncId = ++latestSyncId.current;
+    const response = await sendCommand(MESSAGE_TYPES.GET_PICKER_STATE, getTargetWindowId());
+    if (syncId !== latestSyncId.current) return;
+    const sessionId = response?.sessionId ?? null;
+    setPickerActive(response?.active ?? false);
+    setMultiPickerActive(response?.multi ?? false);
+    setActiveSessionId(sessionId);
+    if (sessionId) setExpandedGroup(sessionId);
   };
 
   const updateSetting = async (patch: Partial<Settings>) => {
@@ -151,16 +188,8 @@ const App = () => {
     chrome.commands.getAll((commands) => {
       setShortcut(commands.find((c) => c.name === 'toggle-picker')?.shortcut ?? '');
     });
-    sendCommand(MESSAGE_TYPES.GET_PICKER_STATE).then((response) => {
-      if (response?.active) {
-        setPickerActive(true);
-        if (response.multi) {
-          setMultiPickerActive(true);
-          setActiveSessionId(response.sessionId ?? null);
-          setExpandedGroup(response.sessionId ?? null);
-        }
-      }
-    });
+    syncPickerState();
+    if (isPanel) initPanel(syncPickerState);
     // Restore history and the most-recent pick as the result card (the popup is
     // usually closed when the pick happens, so this rebuilds the result state).
     getHistory().then((h) => {
@@ -177,6 +206,8 @@ const App = () => {
 
     const listener = (message: Message) => {
       if (message.type === MESSAGE_TYPES.PICKER_DEACTIVATED) {
+        // A sync still in flight may carry the state from before the deactivation.
+        latestSyncId.current++;
         setPickerActive(false);
         setMultiPickerActive(false);
         setActiveSessionId(null);
@@ -201,16 +232,17 @@ const App = () => {
   // Deactivation-path state resets come from the PICKER_DEACTIVATED broadcast
   // (see the listener above), not from these commands' responses.
   const togglePicker = () => {
-    sendCommand(MESSAGE_TYPES.TOGGLE_PICKER).then((response) => {
+    sendCommand(MESSAGE_TYPES.TOGGLE_PICKER, getTargetWindowId()).then((response) => {
       if (response?.active) {
         setPickerActive(true);
-        window.close();
+        if (isPanel) focusTargetWindow();
+        else window.close();
       }
     });
   };
 
   const startMultiPick = () => {
-    sendCommand(MESSAGE_TYPES.MULTI_PICK_START).then((response) => {
+    sendCommand(MESSAGE_TYPES.MULTI_PICK_START, getTargetWindowId()).then((response) => {
       if (response) {
         setPickerActive(response.active);
         setMultiPickerActive(response.multi);
@@ -218,12 +250,14 @@ const App = () => {
         // The session's group appears expanded on its first pick.
         setExpandedGroup(response.sessionId ?? null);
         // Don't close popup — show stop button + count
+        if (isPanel && response.active) focusTargetWindow();
       }
     });
   };
 
   const stopMultiPick = async () => {
-    const copyText = (await sendCommand(MESSAGE_TYPES.MULTI_PICK_STOP))?.copyText;
+    const response = await sendCommand(MESSAGE_TYPES.MULTI_PICK_STOP, getTargetWindowId());
+    const copyText = response?.copyText;
     if (!copyText) return;
     try {
       await navigator.clipboard.writeText(copyText);
@@ -382,19 +416,20 @@ const App = () => {
             </span>
             <span className="hd-ver">v{chrome.runtime.getManifest().version}</span>
             <div className="hd-actions">
-              <a
-                className="hd-gh"
-                href={REPO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="View on GitHub"
-                aria-label="View on GitHub"
-              >
-                <GitHubIcon />
-              </a>
+              {/* chrome.windows is missing on Firefox for Android. */}
+              {!isPanel && chrome.windows && (
+                <button
+                  className="hd-btn"
+                  onClick={openPanel}
+                  title="Open in separate window"
+                  aria-label="Open in separate window"
+                >
+                  <OpenWindowIcon />
+                </button>
+              )}
               <button
                 className="hd-btn"
-                onClick={() => setView('settings')}
+                onClick={openSettings}
                 title="Settings"
                 aria-label="Settings"
               >
@@ -405,7 +440,11 @@ const App = () => {
         )}
       </header>
 
-      <div className="body">
+      <div
+        className="body"
+        ref={bodyRef}
+        style={view === 'settings' ? { height: settingsHeight } : undefined}
+      >
         {view === 'settings' ? (
           <div className="settings">
             <div className="set-list">
@@ -450,6 +489,20 @@ const App = () => {
                   <button type="button" className="set-link" onClick={openShortcutSettings}>
                     Change
                   </button>
+                </div>
+              </div>
+              <div className="set-row">
+                <div className="set-text">
+                  <div className="set-label">About</div>
+                  <div className="set-desc">
+                    Pickwright v{chrome.runtime.getManifest().version}, a free and open-source
+                    Playwright locator picker.
+                  </div>
+                </div>
+                <div className="set-inline">
+                  <a className="set-link" href={REPO_URL} target="_blank" rel="noopener noreferrer">
+                    View on GitHub
+                  </a>
                 </div>
               </div>
             </div>
@@ -605,18 +658,27 @@ const App = () => {
 
             {(multiPickerActive || settings.historyMode !== 'off') &&
               (history.length > 0 ? (
-                <div>
-                  <div className="history-head">
+                <div className="history">
+                  <button
+                    type="button"
+                    className="history-head"
+                    aria-expanded={!historyCollapsed}
+                    title={historyCollapsed ? 'Expand history' : 'Collapse history'}
+                    onClick={toggleHistory}
+                  >
                     <span className="history-label">History</span>
                     <span className="history-count">
                       {history.length} / {MAX_HISTORY}
                     </span>
-                  </div>
-                  <div className="history-list">
-                    {history.map((entry) =>
-                      isGroupEntry(entry) ? renderGroup(entry) : renderRow(entry),
-                    )}
-                  </div>
+                    <ChevronIcon className={`group-chevron${historyCollapsed ? '' : ' open'}`} />
+                  </button>
+                  {!historyCollapsed && (
+                    <div className="history-list">
+                      {history.map((entry) =>
+                        isGroupEntry(entry) ? renderGroup(entry) : renderRow(entry),
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="empty">

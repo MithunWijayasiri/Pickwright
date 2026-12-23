@@ -1,6 +1,6 @@
 # Privacy Policy for Pickwright
 
-_Last updated: 29 July 2026_
+_Last updated: 23 December 2026_
 
 Pickwright ("the extension") lets you pick page elements and generate
 Playwright-friendly locators. This policy states what it does and does not do
@@ -57,10 +57,12 @@ only waits for the toggle message. It neither reads nor modifies the page.
 - **`activeTab`** — lets the extension interact with the page in the currently
   active tab, only when you invoke the picker.
 - **`storage`** — lets the extension save your selection history and settings
-  locally, under two keys:
+  locally, under these keys:
   - `pickwright_history` — the list of history entries, capped at 20.
-  - `pickwright_settings` — a single object holding your retention-mode
-    preference.
+  - `pickwright_settings` — a single object holding your retention-mode and
+    copy-on-pick preferences.
+  - `panelWindowId` — the browser's ID for the separate panel window, held in
+    memory until the browser closes.
 
 ## Data retention and deletion
 

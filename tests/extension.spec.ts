@@ -343,4 +343,333 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       await popupPage.close();
     }
   });
+
+  test('detached panel stays open while picking and follows the browser window', async ({
+    extensionContext,
+    extensionId,
+    serverUrl,
+  }) => {
+    const openPanelButton = { name: 'Open in separate window' };
+    const popupUrl = `chrome-extension://${extensionId}/popup.html`;
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(popupUrl);
+
+    const panelOpened = extensionContext.waitForEvent('page');
+    await popupPage.getByRole('button', openPanelButton).click();
+    const panel = await panelOpened;
+
+    try {
+      await page.bringToFront();
+      await expect(panel.getByRole('button', { name: 'Settings' })).toBeVisible();
+      await expect(panel.getByRole('button', openPanelButton)).toBeHidden();
+
+      // Reloading the page drops its picker; the panel must notice.
+      await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
+      await page.reload();
+      const pickButton = panel.getByRole('button', { name: 'Pick element' });
+      await expect(pickButton).toBeVisible();
+
+      // Two picks in a row from the same panel.
+      for (const [selector, locator] of [
+        ['#testid-button', "getByTestId('submit-btn')"],
+        ['#home-link', "getByRole('link', { name: 'Go Home' })"],
+      ]) {
+        await pickButton.click();
+        await expect(page.locator('#pickwright-highlight')).toBeAttached();
+        await page.locator(selector).click();
+        await expect(panel.locator('.result-code')).toHaveText(locator);
+        await expect(pickButton).toBeVisible();
+      }
+
+      // The panel reflects the active tab: picking here, idle in a new tab.
+      await pickButton.click();
+      await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
+      const otherTab = await extensionContext.newPage();
+      await otherTab.goto(`${serverUrl}/tests/test-page.html`);
+      await expect(pickButton).toBeVisible();
+      await otherTab.close();
+      await page.bringToFront();
+      await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
+
+      // Asking for the panel again reuses the open one.
+      const secondPopup = await extensionContext.newPage();
+      await secondPopup.goto(popupUrl);
+      const closed = secondPopup.waitForEvent('close');
+      await secondPopup.getByRole('button', openPanelButton).click();
+      await closed;
+      expect(extensionContext.pages().filter((p) => p.url().startsWith(popupUrl))).toHaveLength(1);
+    } finally {
+      await panel.close();
+    }
+  });
+
+  test('double-clicking the window icon opens a single panel', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupUrl = `chrome-extension://${extensionId}/popup.html`;
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(popupUrl);
+    const panels = () =>
+      extensionContext.pages().filter((p) => p.url().startsWith(`${popupUrl}?targetWindow`));
+
+    const closed = popupPage.waitForEvent('close');
+    await popupPage
+      .getByRole('button', { name: 'Open in separate window' })
+      .evaluate((button: HTMLElement) => {
+        button.click();
+        button.click();
+      });
+    await closed;
+
+    try {
+      await expect.poll(() => panels().length).toBeGreaterThan(0);
+      // A second window would open right behind the first.
+      await page.waitForTimeout(500);
+      expect(panels()).toHaveLength(1);
+    } finally {
+      for (const panel of panels()) await panel.close();
+    }
+  });
+
+  test('the window icon works again after opening the panel fails', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    const failure = await popupPage.evaluateHandle(() => {
+      const state = { failed: false };
+      const { create } = chrome.windows;
+      chrome.windows.create = (() => {
+        chrome.windows.create = create;
+        state.failed = true;
+        return Promise.reject(new Error('Window creation failed'));
+      }) as typeof chrome.windows.create;
+      return state;
+    });
+
+    const openPanel = popupPage.getByRole('button', { name: 'Open in separate window' });
+    await openPanel.click();
+    await expect.poll(() => failure.evaluate((s) => s.failed)).toBe(true);
+
+    const panelOpened = extensionContext.waitForEvent('page', { timeout: 5000 });
+    await openPanel.click();
+    const panel = await panelOpened;
+    await panel.close();
+  });
+
+  // Hold back picker states in the panel, so the test decides when they arrive.
+  const holdPickerStates = (panel: Page) =>
+    panel.evaluateHandle((stateType) => {
+      const state = {
+        hold: true,
+        delivered: 0,
+        held: [] as { active: boolean; deliver: () => void }[],
+      };
+      const send = chrome.runtime.sendMessage as (
+        message: { type: string },
+        callback: (response: { active: boolean }) => void,
+      ) => void;
+      chrome.runtime.sendMessage = ((
+        message: { type: string },
+        callback: (response: { active: boolean }) => void,
+      ) =>
+        send(message, (response) => {
+          if (message.type === stateType && state.hold) {
+            state.held.push({ active: response.active, deliver: () => callback(response) });
+            return;
+          }
+          callback(response);
+          state.delivered++;
+        })) as typeof chrome.runtime.sendMessage;
+      return state;
+    }, MESSAGE_TYPES.GET_PICKER_STATE);
+
+  test('detached panel ignores a late picker state from the previous page', async ({
+    extensionContext,
+    extensionId,
+    serverUrl,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    const panelOpened = extensionContext.waitForEvent('page');
+    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
+    const panel = await panelOpened;
+    const otherTab = await extensionContext.newPage();
+
+    try {
+      await otherTab.goto(`${serverUrl}/tests/test-page.html`);
+      const pickButton = panel.getByRole('button', { name: 'Pick element' });
+      await expect(pickButton).toBeVisible();
+
+      const control = await holdPickerStates(panel);
+
+      // The picker is active on this page, then the reload drops it.
+      await page.bringToFront();
+      await expect.poll(() => control.evaluate((s) => s.held.length)).toBeGreaterThan(0);
+      await control.evaluate((s) => void (s.hold = false));
+      await page.reload();
+      await expect.poll(() => control.evaluate((s) => s.delivered)).toBeGreaterThan(0);
+      await expect(pickButton).toBeVisible();
+
+      await control.evaluate(async (s) => {
+        s.held.forEach(({ deliver }) => deliver());
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      expect(await pickButton.isVisible()).toBe(true);
+    } finally {
+      await otherTab.close();
+      await panel.close();
+    }
+  });
+
+  test('detached panel ignores a picker state that arrives after picking stops', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    const panelOpened = extensionContext.waitForEvent('page');
+    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
+    const panel = await panelOpened;
+    const otherTab = await extensionContext.newPage();
+
+    try {
+      const pickButton = panel.getByRole('button', { name: 'Pick element' });
+      const stopButton = panel.getByRole('button', { name: 'Stop picking' });
+      await expect(pickButton).toBeVisible();
+      await page.bringToFront();
+      await expect(stopButton).toBeVisible();
+
+      // Returning to the page asks for its state while the picker is still active.
+      const control = await holdPickerStates(panel);
+      await otherTab.bringToFront();
+      await page.bringToFront();
+      await expect
+        .poll(() => control.evaluate((s) => s.held[s.held.length - 1]?.active))
+        .toBe(true);
+
+      await stopButton.click();
+      await expect(pickButton).toBeVisible();
+      await control.evaluate(async (s) => {
+        s.held.forEach(({ deliver }) => deliver());
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      expect(await pickButton.isVisible()).toBe(true);
+    } finally {
+      await otherTab.close();
+      await panel.close();
+    }
+  });
+
+  test('detached panel layout fills the window after a manual resize', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    await page.locator('#testid-button').click();
+    await expect(page.locator('#pickwright-highlight')).toBeHidden();
+
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    const panelOpened = extensionContext.waitForEvent('page');
+    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
+    const panel = await panelOpened;
+
+    try {
+      await expect(panel.locator('.history-list')).toBeVisible();
+      // Resizes during the initial auto-fit are ignored, so retry until one counts.
+      let width = 500;
+      await expect(async () => {
+        await panel.setViewportSize({ width: (width += 10), height: 900 });
+        await expect(panel.locator('body')).toHaveClass(/resized/, { timeout: 200 });
+      }).toPass();
+
+      const list = await panel.locator('.history-list').boundingBox();
+      expect(list!.y + list!.height).toBeCloseTo(900, 0);
+      expect(list!.width).toBeCloseTo(width, 0);
+    } finally {
+      await panel.close();
+    }
+  });
+
+  test('history collapses, and stays collapsed when the popup reopens', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    await page.locator('#testid-button').click();
+    await expect(page.locator('#pickwright-highlight')).toBeHidden();
+
+    const popupPage = await extensionContext.newPage();
+    try {
+      await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+      const toggle = popupPage.getByRole('button', { name: 'History' });
+      const list = popupPage.locator('.history-list');
+      await expect(list).toBeVisible();
+
+      await toggle.click();
+      await expect(list).toBeHidden();
+      await popupPage.reload();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(list).toBeHidden();
+
+      await toggle.click();
+      await expect(list).toBeVisible();
+    } finally {
+      await popupPage.close();
+    }
+  });
+
+  test('settings keep the height of the main view, down to a usable minimum', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    await page.locator('#testid-button').click();
+    await expect(page.locator('#pickwright-highlight')).toBeHidden();
+
+    const popupPage = await extensionContext.newPage();
+    try {
+      await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+      const historyToggle = popupPage.getByRole('button', { name: 'History' });
+      const openSettings = popupPage.getByRole('button', { name: 'Settings' });
+      const back = popupPage.getByRole('button', { name: 'Back' });
+      const rateLink = popupPage.getByRole('link', { name: 'Rate Pickwright' });
+      const bodyHeight = async () => (await popupPage.locator('.body').boundingBox())!.height;
+
+      await expect(historyToggle).toBeVisible();
+      const expandedHeight = await bodyHeight();
+      await openSettings.click();
+      expect(await bodyHeight()).toBeCloseTo(expandedHeight, 0);
+      await back.click();
+
+      await historyToggle.click();
+      const collapsedHeight = await bodyHeight();
+      expect(collapsedHeight).toBeLessThan(expandedHeight);
+      await openSettings.click();
+      expect(await bodyHeight()).toBeCloseTo(collapsedHeight, 0);
+
+      // The list scrolls inside that height, so the last row and the footer stay reachable.
+      await popupPage.getByRole('link', { name: 'View on GitHub' }).scrollIntoViewIfNeeded();
+      await expect(popupPage.getByRole('link', { name: 'View on GitHub' })).toBeInViewport();
+      await expect(rateLink).toBeInViewport();
+      await back.click();
+      await historyToggle.click();
+
+      await openSettings.click();
+      const historyGroup = popupPage.getByRole('radiogroup', { name: 'History' });
+      await historyGroup.getByRole('radio', { name: 'Off' }).click();
+      await popupPage.reload();
+      await expect(historyToggle).toBeHidden();
+      expect(await bodyHeight()).toBeLessThan(200);
+      await openSettings.click();
+      expect(await bodyHeight()).toBeCloseTo(200, 0);
+    } finally {
+      // Settings and the collapsed state persist in this worker-scoped context.
+      await popupPage.evaluate(async () => {
+        localStorage.clear();
+        await chrome.storage.local.remove('pickwright_settings');
+      });
+      await popupPage.close();
+    }
+  });
 });

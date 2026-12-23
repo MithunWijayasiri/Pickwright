@@ -82,8 +82,10 @@ chrome.runtime.onMessage.addListener((message: Message, sender, sendResponse) =>
 
   // Relay popup commands to the active tab's content script.
   if (COMMAND_TYPES.has(message.type)) {
-    const fallback = COMMAND_FALLBACKS[message.type as CommandMessage['type']];
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const { type, windowId } = message as CommandMessage;
+    const fallback = COMMAND_FALLBACKS[type];
+    const target = windowId === undefined ? { currentWindow: true } : { windowId };
+    chrome.tabs.query({ active: true, ...target }, (tabs) => {
       const tabId = tabs[0]?.id;
       if (!tabId) {
         sendResponse(fallback);

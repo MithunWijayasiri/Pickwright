@@ -12,19 +12,24 @@ export const MESSAGE_TYPES = {
   CLEAR_HISTORY: 'CLEAR_HISTORY',
 } as const;
 
-export interface TogglePickerMessage {
+// windowId: window whose active tab gets the command; absent = current window.
+interface TargetedMessage {
+  windowId?: number;
+}
+
+export interface TogglePickerMessage extends TargetedMessage {
   type: typeof MESSAGE_TYPES.TOGGLE_PICKER;
 }
 
-export interface GetPickerStateMessage {
+export interface GetPickerStateMessage extends TargetedMessage {
   type: typeof MESSAGE_TYPES.GET_PICKER_STATE;
 }
 
-export interface MultiPickStartMessage {
+export interface MultiPickStartMessage extends TargetedMessage {
   type: typeof MESSAGE_TYPES.MULTI_PICK_START;
 }
 
-export interface MultiPickStopMessage {
+export interface MultiPickStopMessage extends TargetedMessage {
   type: typeof MESSAGE_TYPES.MULTI_PICK_STOP;
 }
 
@@ -110,16 +115,20 @@ export function requestClearHistory(): Promise<void> {
 /** Send a popup->content command and resolve its typed response. */
 export function sendCommand<T extends CommandMessage['type']>(
   type: T,
+  windowId?: number,
 ): Promise<CommandResponseMap[T] | undefined> {
   return new Promise((resolve) => {
-    chrome.runtime.sendMessage({ type }, (response: CommandResponseMap[T] | undefined) => {
-      // Reading lastError silences "Unchecked runtime.lastError" when the
-      // background isn't reachable (e.g. extension context invalidated).
-      if (chrome.runtime.lastError) {
-        resolve(undefined);
-        return;
-      }
-      resolve(response);
-    });
+    chrome.runtime.sendMessage(
+      { type, windowId },
+      (response: CommandResponseMap[T] | undefined) => {
+        // Reading lastError silences "Unchecked runtime.lastError" when the
+        // background isn't reachable (e.g. extension context invalidated).
+        if (chrome.runtime.lastError) {
+          resolve(undefined);
+          return;
+        }
+        resolve(response);
+      },
+    );
   });
 }

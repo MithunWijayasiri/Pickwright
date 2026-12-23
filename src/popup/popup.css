@@ -93,8 +93,54 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* ---------- Detached panel ---------- */
+/* Overrides the dark first-paint background in popup.html. */
+:root {
+  background: var(--surface-base);
+}
+
+body.panel {
+  width: auto;
+  min-width: 280px;
+}
+
+/* Resized by the user: fill the window, history and settings take the spare height. */
+.resized .pw {
+  height: 100vh;
+}
+
+.resized .hd {
+  flex-shrink: 0;
+}
+
+.resized .body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.resized .btn-pick-row {
+  flex-wrap: wrap;
+}
+
+.resized .btn-pick-row .btn {
+  flex: 1 1 150px;
+  white-space: nowrap;
+}
+
+.resized .history:has(.history-list) {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+}
+
+.resized .history-list {
+  flex: 1;
+  max-height: none;
+}
+
 .pw {
-  width: 360px;
   display: flex;
   flex-direction: column;
 }
@@ -140,22 +186,6 @@ body {
   background: var(--border2);
   border-radius: 3px;
   padding: 1px 5px;
-}
-
-.hd-gh {
-  display: flex;
-  align-items: center;
-  color: var(--text-muted);
-  transition: color 150ms ease;
-}
-
-.hd-gh .icon {
-  width: 14px;
-  height: 14px;
-}
-
-.hd-gh:hover {
-  color: var(--text-primary);
 }
 
 .hd-actions {
@@ -514,9 +544,20 @@ body {
 
 /* ---------- History ---------- */
 .history-head {
+  width: 100%;
   display: flex;
   align-items: center;
-  padding: 9px 14px 5px;
+  gap: 8px;
+  padding: 9px 14px;
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.history-head:hover .history-label,
+.history-head:hover .group-chevron {
+  color: var(--accent);
 }
 
 .history-label {
@@ -536,25 +577,29 @@ body {
 .history-list {
   display: flex;
   flex-direction: column;
-  /* Show ~4 rows; rest scroll */
-  max-height: 188px;
+  /* Show 5 rows; rest scroll */
+  max-height: 220px;
   overflow-y: auto;
 }
 
 /* Thin scrollbar */
+.body::-webkit-scrollbar,
 .history-list::-webkit-scrollbar,
 .set-list::-webkit-scrollbar {
   width: 8px;
 }
+.body::-webkit-scrollbar-track,
 .history-list::-webkit-scrollbar-track,
 .set-list::-webkit-scrollbar-track {
   background: transparent;
 }
+.body::-webkit-scrollbar-thumb,
 .history-list::-webkit-scrollbar-thumb,
 .set-list::-webkit-scrollbar-thumb {
   background: var(--border2);
   border-radius: 4px;
 }
+.body::-webkit-scrollbar-thumb:hover,
 .history-list::-webkit-scrollbar-thumb:hover,
 .set-list::-webkit-scrollbar-thumb:hover {
   background: var(--text-faint);
@@ -714,12 +759,14 @@ body {
 
 /* ---------- Settings view ---------- */
 .settings {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .set-list {
-  max-height: 380px;
+  flex: 1;
   overflow-y: auto;
 }
 
@@ -838,6 +885,7 @@ body {
 }
 
 .hd-btn:focus-visible,
+.history-head:focus-visible,
 .seg-btn:focus-visible,
 .set-link:focus-visible {
   outline: 2px solid var(--accent);
