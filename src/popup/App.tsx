@@ -274,6 +274,10 @@ const App = () => {
     history.find((e): e is GroupEntry => isGroupEntry(e) && e.sessionId === activeSessionId)?.picks
       .length ?? 0;
 
+  // Entries can outlive the switch to 'off' when the background clear is pending or failed.
+  const historyVisible =
+    history.length > 0 && (multiPickerActive || settings.historyMode !== 'off');
+
   // Copy the locator shown in the result card. Uses lastLocator directly so it
   // stays correct during the ~200ms window before history catches up after a pick.
   const copyLocator = async (locator: string) => {
@@ -656,7 +660,7 @@ const App = () => {
               )}
             </div>
 
-            {history.length > 0 ? (
+            {historyVisible ? (
               <div className="history">
                 <button
                   type="button"
