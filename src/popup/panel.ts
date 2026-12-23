@@ -59,29 +59,78 @@ export async function openPanel(): Promise<void> {
 // first resize by the user ends it: the layout then fills the window instead.
 async function autoFitWindow(): Promise<void> {
   let fittedAt = 0;
-  const fit = (size: { width?: number } = {}) => {
+  let restoredAt = 0;
+  let settleUntil = 0;
+  let widthFitted = false;
+  let fittedWidth: number | undefined;
+  let stopped = false;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const fit = async () => {
+    // Minimized windows report bogus outer dimensions (e.g. 160x28 on Windows),
+    // and updates while hidden defer their resize event until the window shows again.
+    if (stopped || document.hidden || outerHeight < innerHeight) return false;
+    const { state } = await chrome.windows.getCurrent();
+    if (stopped || document.hidden || state !== 'normal' || outerHeight < innerHeight) return false;
+    const includeWidth = !widthFitted;
+    widthFitted = true;
     fittedAt = performance.now();
     const contentHeight = Math.min(document.body.offsetHeight + ROUNDING_SLACK, MAX_HEIGHT);
     const height = contentHeight + outerHeight - innerHeight;
-    return chrome.windows.update(chrome.windows.WINDOW_ID_CURRENT, { ...size, height });
+    const size = includeWidth
+      ? { width: PANEL_WIDTH + outerWidth - innerWidth, height }
+      : { height };
+    await chrome.windows.update(chrome.windows.WINDOW_ID_CURRENT, size);
+    return true;
   };
 
-  await fit({ width: PANEL_WIDTH + outerWidth - innerWidth });
-  const observer = new ResizeObserver(() => fit());
-  observer.observe(document.body);
+  // Ignore resizes (including width) until the window settles; deferred resize
+  // events from before hiding or restoring arrive right after becoming visible.
+  const settle = (refit: boolean) => {
+    clearTimeout(settleTimer);
+    restoredAt = performance.now();
+    settleUntil = restoredAt + FIT_SETTLE_MS;
+    settleTimer = setTimeout(async () => {
+      if (stopped || document.hidden) return;
+      const needsWidth = !widthFitted;
+      if (needsWidth || (refit && fittedAt < restoredAt)) {
+        if (!(await fit())) return;
+        // Wait for the initial width fit to finish before reading outerWidth.
+        if (needsWidth) {
+          settle(false);
+          return;
+        }
+      }
+      if (fittedWidth === undefined && outerHeight >= innerHeight) fittedWidth = outerWidth;
+    }, FIT_SETTLE_MS);
+  };
 
-  // Fits after the first never change the width, so a width change is always the user's.
-  setTimeout(() => {
-    const fittedWidth = outerWidth;
-    const onResize = () => {
-      const widthChanged = Math.abs(outerWidth - fittedWidth) > ROUNDING_SLACK;
-      if (!widthChanged && performance.now() - fittedAt < FIT_SETTLE_MS) return;
-      observer.disconnect();
-      window.removeEventListener('resize', onResize);
-      document.body.classList.add('resized');
-    };
-    window.addEventListener('resize', onResize);
-  }, FIT_SETTLE_MS);
+  const onResize = () => {
+    if (document.hidden) return;
+    const now = performance.now();
+    if (now < settleUntil) return;
+    // Fits after the first never change the width, so a width change is always the user's.
+    const widthChanged =
+      fittedWidth !== undefined && Math.abs(outerWidth - fittedWidth) > ROUNDING_SLACK;
+    if (!widthChanged && now - fittedAt < FIT_SETTLE_MS) return;
+    stopped = true;
+    clearTimeout(settleTimer);
+    observer.disconnect();
+    window.removeEventListener('resize', onResize);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    document.body.classList.add('resized');
+  };
+
+  const onVisibilityChange = () => {
+    if (!document.hidden) settle(true);
+  };
+
+  const observer = new ResizeObserver(() => void fit());
+
+  if (await fit()) settle(false);
+  observer.observe(document.body);
+  window.addEventListener('resize', onResize);
+  document.addEventListener('visibilitychange', onVisibilityChange);
 }
 
 /** Track the target window; onChange fires when its page or the focused window changes. */
