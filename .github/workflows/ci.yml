@@ -25,7 +25,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      # tsc --noEmit + eslint + prettier --check + scripts/ unit tests; same command as local `npm run check`.
+      # tsc --noEmit + oxlint + prettier --check + scripts/ unit tests; same command as local `npm run check`.
       - run: npm run check
       # Advisory only: image-size (unpatched, via addons-linter/web-ext) keeps this non-zero. See notes/backlog.md.
       - run: npm audit --audit-level=high
