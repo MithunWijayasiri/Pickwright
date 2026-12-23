@@ -635,7 +635,7 @@ const App = () => {
 
             {(multiPickerActive || settings.historyMode !== 'off') &&
               (history.length > 0 ? (
-                <div>
+                <div className="history">
                   <button
                     type="button"
                     className="history-head"

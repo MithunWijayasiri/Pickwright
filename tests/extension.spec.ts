@@ -403,6 +403,36 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
+  test('detached panel layout fills the window after a manual resize', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    await page.locator('#testid-button').click();
+    await expect(page.locator('#pickwright-highlight')).toBeHidden();
+
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    const panelOpened = extensionContext.waitForEvent('page');
+    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
+    const panel = await panelOpened;
+
+    try {
+      await expect(panel.locator('.history-list')).toBeVisible();
+      // Resizes during the initial auto-fit are ignored, so retry until one counts.
+      let width = 500;
+      await expect(async () => {
+        await panel.setViewportSize({ width: (width += 10), height: 900 });
+        await expect(panel.locator('body')).toHaveClass(/resized/, { timeout: 200 });
+      }).toPass();
+
+      const list = await panel.locator('.history-list').boundingBox();
+      expect(list!.y + list!.height).toBeCloseTo(900, 0);
+      expect(list!.width).toBeCloseTo(width, 0);
+    } finally {
+      await panel.close();
+    }
+  });
+
   test('history collapses, and stays collapsed when the popup reopens', async ({
     extensionContext,
     extensionId,

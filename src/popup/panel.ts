@@ -3,6 +3,13 @@
 
 const TARGET_PARAM = 'targetWindow';
 const PANEL_WINDOW_KEY = 'panelWindowId';
+// Toolbar popup size: body width in popup.css, and the browser's height limit.
+const PANEL_WIDTH = 360;
+const MAX_HEIGHT = 600;
+// Fractional display scaling can round the window a pixel short, which shows a scrollbar.
+const ROUNDING_SLACK = 2;
+// A resize event this soon after a fit comes from the fit, not from the user.
+const FIT_SETTLE_MS = 300;
 
 const targetParam = new URLSearchParams(location.search).get(TARGET_PARAM);
 export const isPanel = targetParam !== null;
@@ -30,11 +37,40 @@ export async function openPanel(): Promise<void> {
     await chrome.windows.create({
       url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
       type: 'popup',
-      width: 400,
-      height: 640,
+      width: innerWidth,
+      height: innerHeight,
     });
   }
   window.close();
+}
+
+// Sizes the window to its content, as browsers do for the toolbar popup. The
+// first resize by the user ends it: the layout then fills the window instead.
+async function autoFitWindow(): Promise<void> {
+  let fittedAt = 0;
+  const fit = (size: { width?: number } = {}) => {
+    fittedAt = performance.now();
+    const contentHeight = Math.min(document.body.offsetHeight + ROUNDING_SLACK, MAX_HEIGHT);
+    const height = contentHeight + outerHeight - innerHeight;
+    return chrome.windows.update(chrome.windows.WINDOW_ID_CURRENT, { ...size, height });
+  };
+
+  await fit({ width: PANEL_WIDTH + outerWidth - innerWidth });
+  const observer = new ResizeObserver(() => fit());
+  observer.observe(document.body);
+
+  // Fits after the first never change the width, so a width change is always the user's.
+  setTimeout(() => {
+    const fittedWidth = outerWidth;
+    const onResize = () => {
+      const widthChanged = Math.abs(outerWidth - fittedWidth) > ROUNDING_SLACK;
+      if (!widthChanged && performance.now() - fittedAt < FIT_SETTLE_MS) return;
+      observer.disconnect();
+      window.removeEventListener('resize', onResize);
+      document.body.classList.add('resized');
+    };
+    window.addEventListener('resize', onResize);
+  }, FIT_SETTLE_MS);
 }
 
 /** Track the target window; onChange fires when its page or the focused window changes. */
@@ -54,4 +90,6 @@ export async function initPanel(onChange: () => void): Promise<void> {
   });
 
   await chrome.storage.session.set({ [PANEL_WINDOW_KEY]: ownId });
+
+  await autoFitWindow();
 }

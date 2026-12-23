@@ -67,6 +67,7 @@ History written **in background** (`background/index.ts`), NOT popup/content: on
 - Commands carry `windowId` (background queries that window's active tab; absent → `currentWindow`). Panel tracks last focused non-panel window via `windows.onFocusChanged`.
 - Picker state re-synced (`GET_PICKER_STATE`) on window focus, tab switch, page load — navigation kills the content script without `PICKER_DEACTIVATED`.
 - Starting a pick focuses the target window (page needs focus for Escape + clipboard) instead of `window.close()`.
+- Window height follows content (`autoFitWindow`, `ResizeObserver` on body, max 600 like toolbar popup) until first user resize → auto-fit ends for that window, `body.resized` layout fills it. Never fit while user drags: the two fight. Playwright viewport emulation hides sizing bugs → measure with `viewport: null`.
 - Single instance: panel stores own id in `chrome.storage.session` `panelWindowId`; icon focuses it if still open.
 - Keyboard shortcut no-ops while the panel itself has focus (background targets `currentWindow`).
 

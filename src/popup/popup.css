@@ -93,9 +93,61 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Detached panel fills its window. */
+/* ---------- Detached panel ---------- */
+/* Overrides the dark first-paint background in popup.html. */
+:root {
+  background: var(--surface-base);
+}
+
 body.panel {
   width: auto;
+  min-width: 280px;
+}
+
+/* Resized by the user: fill the window, history and settings take the spare height. */
+.resized .pw {
+  height: 100vh;
+}
+
+.resized .hd {
+  flex-shrink: 0;
+}
+
+.resized .body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.resized .btn-pick-row {
+  flex-wrap: wrap;
+}
+
+.resized .btn-pick-row .btn {
+  flex: 1 1 150px;
+  white-space: nowrap;
+}
+
+.resized .history:has(.history-list) {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+}
+
+.resized .history-list {
+  flex: 1;
+  max-height: none;
+}
+
+.resized .settings {
+  flex: 1;
+  min-height: 0;
+}
+
+.resized .set-list {
+  flex: 1;
+  max-height: none;
 }
 
 .pw {
@@ -541,19 +593,23 @@ body.panel {
 }
 
 /* Thin scrollbar */
+.body::-webkit-scrollbar,
 .history-list::-webkit-scrollbar,
 .set-list::-webkit-scrollbar {
   width: 8px;
 }
+.body::-webkit-scrollbar-track,
 .history-list::-webkit-scrollbar-track,
 .set-list::-webkit-scrollbar-track {
   background: transparent;
 }
+.body::-webkit-scrollbar-thumb,
 .history-list::-webkit-scrollbar-thumb,
 .set-list::-webkit-scrollbar-thumb {
   background: var(--border2);
   border-radius: 4px;
 }
+.body::-webkit-scrollbar-thumb:hover,
 .history-list::-webkit-scrollbar-thumb:hover,
 .set-list::-webkit-scrollbar-thumb:hover {
   background: var(--text-faint);
