@@ -577,8 +577,8 @@ body.panel {
 .history-list {
   display: flex;
   flex-direction: column;
-  /* Show 3 rows; rest scroll */
-  max-height: 132px;
+  /* Show 5 rows; rest scroll */
+  max-height: 220px;
   overflow-y: auto;
 }
 
