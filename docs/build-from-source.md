@@ -40,7 +40,7 @@ Build with `npm run build:firefox` before loading the extension.
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22.12+
 - npm 9+
 
 ### Commands
@@ -50,7 +50,7 @@ Build with `npm run build:firefox` before loading the extension.
 | `npm run build:chrome` | Production Chrome build → `dist/` |
 | `npm run build:firefox` | Production Firefox build → `dist-firefox/` |
 | `npm run dev` | Development build with watch mode |
-| `npm run lint` | Run ESLint on source files |
+| `npm run lint` | Run Oxlint on source files |
 | `npm run format` | Format code with Prettier |
 | `npm run test` | Run Playwright E2E tests |
 
