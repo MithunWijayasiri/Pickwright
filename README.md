@@ -50,6 +50,8 @@ To build it yourself, see [Build from source](docs/build-from-source.md).
 3. Hover to highlight an element, then click it. Pickwright copies the best locator.
 4. Reopen the popup to see alternatives and history.
 
+To keep the panel open while you pick, click the **Open in separate window** icon at the top of the popup. The window works on whichever browser tab you used last.
+
 **Pick multiple** keeps the picker on across clicks. Press **Stop picking** or `Esc` to finish, and Pickwright copies all picks as one list. Multi-pick needs history turned on.
 
 To open a dropdown or menu while picking, hold `Shift` and click. The page receives that click, and you can then pick inside the menu.

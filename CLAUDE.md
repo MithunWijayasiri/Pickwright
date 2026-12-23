@@ -63,13 +63,20 @@ History written **in background** (`background/index.ts`), NOT popup/content: on
 
 **Multi-pick = one `GroupEntry`** (`storage.ts`, `HistoryEntry = SingleEntry | GroupEntry`, `isGroupEntry` checks `picks`). Content mints `sessionId` on `MULTI_PICK_START` (not `crypto.randomUUID` — secure-context only, content runs on http pages), sends it on every multi-pick `ELEMENT_SELECTED`. `addToGroup` creates the group on first pick (empty session → no entry), appends, moves it to front; one group = one `MAX_HISTORY` slot. Content keeps the session's picks in memory (`sessionPicks`): same-locator re-pick → `Already picked` toast, no broadcast; no per-pick clipboard write in multi-pick. `MAX_GROUP_PICKS` (25): content stops at the cap; `addToGroup` throws past it (unreachable). **Copy on stop** (only when `copyOnPick`): page-side stops (Escape, shortcut `TOGGLE_PICKER`, cap) → content copies + toasts via `stopPicking()`; popup Stop → content returns `copyText` in the `MULTI_PICK_STOP` response and popup copies it (page lacks focus then, no `clipboardWrite` permission) + shows a `role="status"` notice. Popup: `GET_PICKER_STATE`/`MULTI_PICK_START` return `sessionId`; Stop button count = active group's `picks.length` / 25 from history; active group auto-expanded. Group row: expand → per-pick copyable rows showing `// <name>`; "Copy all" → `toLocatorList` (`shared/page-object.ts`): `<locator>; // <name>` per pick; `locatorNames` builds names from last `getBy*`/`locator` call's args + role/tag suffix, deduped with numeric suffix. Cap + Escape/shortcut copy = manual check only (no E2E).
 
+**Detached panel** (`popup/panel.ts`): header icon opens `popup.html?targetWindow=<id>` as a `type: 'popup'` window; same React app, `isPanel` branches. Stays open while picking, so:
+- Commands carry `windowId` (background queries that window's active tab; absent → `currentWindow`). Panel tracks last focused non-panel window via `windows.onFocusChanged`.
+- Picker state re-synced (`GET_PICKER_STATE`) on window focus, tab switch, page load — navigation kills the content script without `PICKER_DEACTIVATED`.
+- Starting a pick focuses the target window (page needs focus for Escape + clipboard) instead of `window.close()`.
+- Single instance: panel stores own id in `chrome.storage.session` `panelWindowId`; icon focuses it if still open.
+- Keyboard shortcut no-ops while the panel itself has focus (background targets `currentWindow`).
+
 E2E note: a popup opened via `extensionContext.newPage()` becomes the active tab, and the relay resolves its target via `chrome.tabs.query({active:true})` — `page.bringToFront()` on the content tab before sending a command keeps the relay pointed at the right tab (`tests/extension.spec.ts`, relay test).
 
 ### Settings & theme (split storage)
 
 - **Settings** (`src/shared/settings.ts`): `chrome.storage.local` key `pickwright_settings`, read by background + popup + content. `copyOnPick` (default on): content copies the picked locator to the clipboard (multi-pick: the whole list, on stop); off → toast says `Picked`, not `Copied`. `historyMode`: `keep` / `autoClear` (wipe on browser startup) / `off` (never record). `getSettings` merges over `DEFAULT_SETTINGS`.
 - **`historyMode` enforced in `storage.ts`:** `addToHistory` no-ops when `off`; `chrome.runtime.onStartup` (background) calls `clearHistory` when `autoClear`.
-- **Theme is popup-only** (`localStorage` key `pw-theme`, `dark` default) — NOT in `settings.ts` (`localStorage` unavailable in background worker). Applied via `data-theme` on `<html>`.
+- **Theme + history collapse are popup-only** (`localStorage` keys `pw-theme`, `dark` default; `pw-history-collapsed`) — NOT in `settings.ts` (`localStorage` unavailable in background worker). Theme applied via `data-theme` on `<html>`.
 - Popup `view` state: `main` / `settings`; settings uses generic `Segmented` radiogroup. Turning `historyMode` off also clears existing entries immediately.
 
 ### Picking mechanism (`src/content/`)
