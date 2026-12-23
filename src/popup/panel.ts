@@ -23,7 +23,7 @@ export const focusTargetWindow = () => {
   if (targetWindowId !== undefined) chrome.windows.update(targetWindowId, { focused: true });
 };
 
-// Never reset: the popup closes once the panel is open.
+// Reset only on failure: the popup closes once the panel is open.
 let isOpening = false;
 
 /** Focus the open panel, or open one targeting the current window. */
@@ -31,23 +31,28 @@ export async function openPanel(): Promise<void> {
   // The panel stores its id only after loading, so a double-click would open two.
   if (isOpening) return;
   isOpening = true;
-  const stored =
-    await chrome.storage.session.get<Record<string, number | undefined>>(PANEL_WINDOW_KEY);
-  const panelWindowId = stored[PANEL_WINDOW_KEY];
-  // The stored id outlives a closed panel, so it is checked against open windows.
-  const openWindows = await chrome.windows.getAll();
-  if (panelWindowId !== undefined && openWindows.some((w) => w.id === panelWindowId)) {
-    await chrome.windows.update(panelWindowId, { focused: true });
-  } else {
-    const { id } = await chrome.windows.getCurrent();
-    await chrome.windows.create({
-      url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
-      type: 'popup',
-      width: innerWidth,
-      height: innerHeight,
-    });
+  try {
+    const stored =
+      await chrome.storage.session.get<Record<string, number | undefined>>(PANEL_WINDOW_KEY);
+    const panelWindowId = stored[PANEL_WINDOW_KEY];
+    // The stored id outlives a closed panel, so it is checked against open windows.
+    const openWindows = await chrome.windows.getAll();
+    if (panelWindowId !== undefined && openWindows.some((w) => w.id === panelWindowId)) {
+      await chrome.windows.update(panelWindowId, { focused: true });
+    } else {
+      const { id } = await chrome.windows.getCurrent();
+      await chrome.windows.create({
+        url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
+        type: 'popup',
+        width: innerWidth,
+        height: innerHeight,
+      });
+    }
+    window.close();
+  } catch (error) {
+    isOpening = false;
+    throw error;
   }
-  window.close();
 }
 
 // Sizes the window to its content, as browsers do for the toolbar popup. The

@@ -432,6 +432,60 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
+  test('the window icon works again after opening the panel fails', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    const failure = await popupPage.evaluateHandle(() => {
+      const state = { failed: false };
+      const { create } = chrome.windows;
+      chrome.windows.create = (() => {
+        chrome.windows.create = create;
+        state.failed = true;
+        return Promise.reject(new Error('Window creation failed'));
+      }) as typeof chrome.windows.create;
+      return state;
+    });
+
+    const openPanel = popupPage.getByRole('button', { name: 'Open in separate window' });
+    await openPanel.click();
+    await expect.poll(() => failure.evaluate((s) => s.failed)).toBe(true);
+
+    const panelOpened = extensionContext.waitForEvent('page', { timeout: 5000 });
+    await openPanel.click();
+    const panel = await panelOpened;
+    await panel.close();
+  });
+
+  // Hold back picker states in the panel, so the test decides when they arrive.
+  const holdPickerStates = (panel: Page) =>
+    panel.evaluateHandle((stateType) => {
+      const state = {
+        hold: true,
+        delivered: 0,
+        held: [] as { active: boolean; deliver: () => void }[],
+      };
+      const send = chrome.runtime.sendMessage as (
+        message: { type: string },
+        callback: (response: { active: boolean }) => void,
+      ) => void;
+      chrome.runtime.sendMessage = ((
+        message: { type: string },
+        callback: (response: { active: boolean }) => void,
+      ) =>
+        send(message, (response) => {
+          if (message.type === stateType && state.hold) {
+            state.held.push({ active: response.active, deliver: () => callback(response) });
+            return;
+          }
+          callback(response);
+          state.delivered++;
+        })) as typeof chrome.runtime.sendMessage;
+      return state;
+    }, MESSAGE_TYPES.GET_PICKER_STATE);
+
   test('detached panel ignores a late picker state from the previous page', async ({
     extensionContext,
     extensionId,
@@ -449,27 +503,7 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       const pickButton = panel.getByRole('button', { name: 'Pick element' });
       await expect(pickButton).toBeVisible();
 
-      // Hold back responses in the panel, so the test decides when they arrive.
-      const control = await panel.evaluateHandle((stateType) => {
-        const state = { hold: true, delivered: 0, held: [] as (() => void)[] };
-        const send = chrome.runtime.sendMessage as (
-          message: { type: string },
-          callback: (response: unknown) => void,
-        ) => void;
-        chrome.runtime.sendMessage = ((
-          message: { type: string },
-          callback: (response: unknown) => void,
-        ) =>
-          send(message, (response) => {
-            if (message.type === stateType && state.hold) {
-              state.held.push(() => callback(response));
-              return;
-            }
-            callback(response);
-            state.delivered++;
-          })) as typeof chrome.runtime.sendMessage;
-        return state;
-      }, MESSAGE_TYPES.GET_PICKER_STATE);
+      const control = await holdPickerStates(panel);
 
       // The picker is active on this page, then the reload drops it.
       await page.bringToFront();
@@ -480,7 +514,46 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       await expect(pickButton).toBeVisible();
 
       await control.evaluate(async (s) => {
-        s.held.forEach((deliver) => deliver());
+        s.held.forEach(({ deliver }) => deliver());
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      expect(await pickButton.isVisible()).toBe(true);
+    } finally {
+      await otherTab.close();
+      await panel.close();
+    }
+  });
+
+  test('detached panel ignores a picker state that arrives after picking stops', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    const panelOpened = extensionContext.waitForEvent('page');
+    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
+    const panel = await panelOpened;
+    const otherTab = await extensionContext.newPage();
+
+    try {
+      const pickButton = panel.getByRole('button', { name: 'Pick element' });
+      const stopButton = panel.getByRole('button', { name: 'Stop picking' });
+      await expect(pickButton).toBeVisible();
+      await page.bringToFront();
+      await expect(stopButton).toBeVisible();
+
+      // Returning to the page asks for its state while the picker is still active.
+      const control = await holdPickerStates(panel);
+      await otherTab.bringToFront();
+      await page.bringToFront();
+      await expect
+        .poll(() => control.evaluate((s) => s.held[s.held.length - 1]?.active))
+        .toBe(true);
+
+      await stopButton.click();
+      await expect(pickButton).toBeVisible();
+      await control.evaluate(async (s) => {
+        s.held.forEach(({ deliver }) => deliver());
         await new Promise((resolve) => setTimeout(resolve, 100));
       });
       expect(await pickButton.isVisible()).toBe(true);
@@ -583,14 +656,19 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       await historyToggle.click();
 
       await openSettings.click();
-      await popupPage.getByRole('radio', { name: 'Off' }).first().click();
+      const historyGroup = popupPage.getByRole('radiogroup', { name: 'History' });
+      await historyGroup.getByRole('radio', { name: 'Off' }).click();
       await popupPage.reload();
       await expect(historyToggle).toBeHidden();
       expect(await bodyHeight()).toBeLessThan(200);
       await openSettings.click();
       expect(await bodyHeight()).toBeCloseTo(200, 0);
-      await popupPage.getByRole('radio', { name: 'Keep' }).click();
     } finally {
+      // Settings and the collapsed state persist in this worker-scoped context.
+      await popupPage.evaluate(async () => {
+        localStorage.clear();
+        await chrome.storage.local.remove('pickwright_settings');
+      });
       await popupPage.close();
     }
   });

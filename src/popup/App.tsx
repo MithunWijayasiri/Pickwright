@@ -206,6 +206,8 @@ const App = () => {
 
     const listener = (message: Message) => {
       if (message.type === MESSAGE_TYPES.PICKER_DEACTIVATED) {
+        // A sync still in flight may carry the state from before the deactivation.
+        latestSyncId.current++;
         setPickerActive(false);
         setMultiPickerActive(false);
         setActiveSessionId(null);
