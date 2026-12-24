@@ -5,13 +5,15 @@ import type { Reporter } from '@playwright/test/reporter';
 import MCR, { type CoverageReportOptions, type V8CoverageEntry } from 'monocart-coverage-reports';
 
 const DIST_DIR = path.resolve(__dirname, '../dist');
+const COVERAGE_DIR = path.resolve(__dirname, '../coverage');
+const LCOV_FILE = path.join(COVERAGE_DIR, 'lcov.info');
 const BUNDLES = new Set(['background.js', 'content.js', 'popup.js', 'engine-harness.js']);
 const sourceMapCache = new Map<string, Record<string, unknown>>();
 const sourceCache = new Map<string, string>();
 
 const coverageOptions: CoverageReportOptions = {
   name: 'Pickwright Coverage',
-  outputDir: './coverage',
+  outputDir: COVERAGE_DIR,
   reports: [['lcovonly', { file: 'lcov.info' }], ['console-summary']],
   sourceFilter: (sourcePath: string) =>
     sourcePath.startsWith('src/') && !sourcePath.endsWith('.css'),
@@ -130,15 +132,14 @@ export async function startWorkerCoverage(
   };
 }
 
-/** Playwright reporter that resets coverage cache before a run and emits lcov.info at the end. */
+/** Playwright reporter that clears old coverage before a run and fails the run when no lcov.info comes out. */
 export default class CoverageReporter implements Reporter {
-  async onBegin(): Promise<void> {
-    const mcr = MCR(coverageOptions);
-    mcr.cleanCache();
+  onBegin(): void {
+    fs.rmSync(COVERAGE_DIR, { recursive: true, force: true });
   }
 
   async onEnd(): Promise<void> {
-    const mcr = MCR(coverageOptions);
-    await mcr.generate();
+    await MCR(coverageOptions).generate();
+    if (fs.statSync(LCOV_FILE).size === 0) throw new Error(`Empty coverage report: ${LCOV_FILE}`);
   }
 }

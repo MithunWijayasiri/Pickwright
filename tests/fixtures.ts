@@ -103,10 +103,8 @@ export const test = base.extend<
           const started = page.coverage
             .startJSCoverage({ resetOnNavigation: false })
             .catch(() => {});
-          let collected = false;
-          const collect = async () => {
-            if (collected || page.isClosed()) return;
-            collected = true;
+          const stopAndAdd = async () => {
+            if (page.isClosed()) return;
             try {
               await started;
               const entries = await page.coverage.stopJSCoverage();
@@ -115,6 +113,9 @@ export const test = base.extend<
               // Target may already be closing.
             }
           };
+          // Every close path waits for the same collection.
+          let collecting: Promise<void> | undefined;
+          const collect = () => (collecting ??= stopAndAdd());
           const origClose = page.close.bind(page);
           page.close = async (options) => {
             await collect();
