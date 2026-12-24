@@ -7,7 +7,6 @@ export const SCORE = {
   testId: 1,
   otherTestId: 2,
   roleWithName: 100,
-  label: 120,
   placeholder: 140,
   altText: 160,
   text: 180,

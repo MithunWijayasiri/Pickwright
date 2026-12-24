@@ -8,24 +8,23 @@ export const TIERS: Tier[] = [
   { rank: 1, pill: 'getByTestId' },
   { rank: 2, pill: 'test-id' },
   { rank: 3, pill: 'getByRole' },
-  { rank: 4, pill: 'getByLabel' },
-  { rank: 5, pill: 'getByPlaceholder' },
-  { rank: 6, pill: 'getByAltText' },
-  { rank: 7, pill: 'getByText' },
-  { rank: 8, pill: 'getByTitle' },
-  { rank: 9, pill: 'formcontrolname' },
-  { rank: 10, pill: 'css id' },
-  { rank: 11, pill: 'getByRole' },
-  { rank: 12, pill: 'css' },
-  { rank: 13, pill: 'css path' },
+  { rank: 4, pill: 'getByPlaceholder' },
+  { rank: 5, pill: 'getByAltText' },
+  { rank: 6, pill: 'getByText' },
+  { rank: 7, pill: 'getByTitle' },
+  { rank: 8, pill: 'formcontrolname' },
+  { rank: 9, pill: 'css id' },
+  { rank: 10, pill: 'getByRole' },
+  { rank: 11, pill: 'css' },
+  { rank: 12, pill: 'css path' },
 ];
 
 // The ranking section shows the tiers folded into these consecutive groups.
 export const GROUPS = [
   { name: 'Test IDs', ranks: [1, 2] },
-  { name: 'What users see', ranks: [3, 4, 5, 6, 7, 8] },
-  { name: 'IDs and attributes', ranks: [9, 10] },
-  { name: 'Page structure', ranks: [11, 12, 13] },
+  { name: 'What users see', ranks: [3, 4, 5, 6, 7] },
+  { name: 'IDs and attributes', ranks: [8, 9] },
+  { name: 'Page structure', ranks: [10, 11, 12] },
 ];
 
 // A string is a unique locator; an object exists but matches several elements.
@@ -46,10 +45,10 @@ export const ELEMENTS = {
     action: 'expect',
     tiers: {
       3: "getByRole('heading', { name: 'Sign in' })",
-      7: { value: "getByText('Sign in')", matches: 2 },
-      11: "getByRole('heading')",
-      12: "locator('h1')",
-      13: "locator('form > h1')",
+      6: { value: "getByText('Sign in')", matches: 2 },
+      10: "getByRole('heading')",
+      11: "locator('h1')",
+      12: "locator('form > h1')",
     },
   },
   email: {
@@ -58,12 +57,11 @@ export const ELEMENTS = {
     action: ".fill('ada@example.com')",
     tiers: {
       3: "getByRole('textbox', { name: 'Email' })",
-      4: "getByLabel('Email')",
-      5: "getByPlaceholder('you@company.com')",
-      10: "locator('#email')",
-      11: "getByRole('textbox')",
-      12: 'locator(\'input[name="email"]\')',
-      13: "locator('form > div:nth-child(2) > input')",
+      4: "getByPlaceholder('you@company.com')",
+      9: "locator('#email')",
+      10: { value: "getByRole('textbox')", matches: 2 },
+      11: 'locator(\'input[name="email"]\')',
+      12: "locator('form > div:nth-child(2) > input')",
     },
   },
   password: {
@@ -71,10 +69,11 @@ export const ELEMENTS = {
     tag: 'input',
     action: ".fill('hunter2')",
     tiers: {
-      4: "getByLabel('Password')",
-      10: "locator('#password')",
-      12: 'locator(\'input[type="password"]\')',
-      13: "locator('form > div:nth-child(3) > input')",
+      3: "getByRole('textbox', { name: 'Password' })",
+      9: "locator('#password')",
+      10: { value: "getByRole('textbox')", matches: 2 },
+      11: 'locator(\'input[type="password"]\')',
+      12: "locator('form > div:nth-child(3) > input')",
     },
   },
   signin: {
@@ -83,10 +82,10 @@ export const ELEMENTS = {
     action: '.click()',
     tiers: {
       3: "getByRole('button', { name: 'Sign in' })",
-      7: { value: "getByText('Sign in')", matches: 2 },
-      11: { value: "getByRole('button')", matches: 2 },
-      12: 'locator(\'button[type="submit"]\')',
-      13: "locator('form > button:nth-child(4)')",
+      6: { value: "getByText('Sign in')", matches: 2 },
+      10: { value: "getByRole('button')", matches: 2 },
+      11: 'locator(\'button[type="submit"]\')',
+      12: "locator('form > button:nth-child(4)')",
     },
   },
   sso: {
@@ -96,10 +95,10 @@ export const ELEMENTS = {
     tiers: {
       1: "getByTestId('sso-btn')",
       3: "getByRole('button', { name: 'Continue with SSO' })",
-      7: "getByText('Continue with SSO')",
-      11: { value: "getByRole('button')", matches: 2 },
-      12: 'locator(\'button[type="button"]\')',
-      13: "locator('form > button:nth-child(5)')",
+      6: "getByText('Continue with SSO')",
+      10: { value: "getByRole('button')", matches: 2 },
+      11: 'locator(\'button[type="button"]\')',
+      12: "locator('form > button:nth-child(5)')",
     },
   },
   forgot: {
@@ -108,10 +107,10 @@ export const ELEMENTS = {
     action: '.click()',
     tiers: {
       3: "getByRole('link', { name: 'Forgot your password?' })",
-      7: "getByText('Forgot your password?')",
-      11: "getByRole('link')",
-      12: 'locator(\'a[href="/reset"]\')',
-      13: "locator('form > a')",
+      6: "getByText('Forgot your password?')",
+      10: "getByRole('link')",
+      11: 'locator(\'a[href="/reset"]\')',
+      12: "locator('form > a')",
     },
   },
 } satisfies Record<string, DemoElement>;

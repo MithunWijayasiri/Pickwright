@@ -20,12 +20,6 @@ export function getLocatorReasons(candidate: LocatorCandidate): LocatorReason[] 
         message: 'Uses ARIA role for semantic selection',
       });
       break;
-    case 'getByLabel':
-      reasons.push({
-        code: 'strategy-label',
-        message: 'Uses associated label text for accessibility-friendly selection',
-      });
-      break;
     case 'getByPlaceholder':
       reasons.push({
         code: 'strategy-placeholder',

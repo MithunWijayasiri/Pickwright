@@ -11,7 +11,7 @@ const shown = [
   {
     title: 'Pick a whole form',
     body: 'Collect several elements in one go, then Copy all gives you a named list.',
-    code: ["getByLabel('Email'); // emailInput", "getByLabel('Password'); // passwordInput", "getByRole('button', { name: 'Sign in' }); // signInButton"].join('\n'),
+    code: ["getByRole('textbox', { name: 'Email' }); // emailInput", "getByRole('textbox', { name: 'Password' }); // passwordInput", "getByRole('button', { name: 'Sign in' }); // signInButton"].join('\n'),
   },
   {
     title: 'Ignores framework noise',

@@ -3,7 +3,7 @@
 export type LocatorStrategy =
   | 'getByTestId'
   | 'getByRole'
-  | 'getByLabel'
+  | 'getByLabel' // never generated; history saved by v1.2.0 and earlier can hold it
   | 'getByPlaceholder'
   | 'getByText'
   | 'getByAltText'
@@ -22,7 +22,7 @@ export interface LocatorCandidate {
   unique: boolean;
   /**
    * A CSS selector equivalent usable with querySelectorAll for uniqueness checks.
-   * null for strategies that can't be verified via the DOM (role/label/text).
+   * null for strategies that can't be verified via the DOM (role/text).
    */
   cssEquivalent: string | null;
   reasons?: LocatorReason[];

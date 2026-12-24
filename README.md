@@ -12,7 +12,7 @@ Click an element on any page and get a Playwright locator, copied and ready to p
 ## Features
 
 - Picks elements without triggering clicks or other page actions.
-- Prefers `getByTestId`, `getByRole` and `getByLabel`, and falls back to CSS only when nothing better matches exactly one element.
+- Prefers `getByTestId`, `getByRole` and `getByText`, and falls back to CSS only when nothing better matches exactly one element.
 - Skips auto-generated IDs and framework class names such as Angular's `mat-` and `cdk-`.
 - Works inside open shadow roots and same-origin iframes, adding the `frameLocator()` chain for you.
 - Multi-pick collects several elements in one session and copies them as one list.

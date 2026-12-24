@@ -6,7 +6,7 @@ export type SearchRoot = Document | ShadowRoot | Element;
 
 export interface CountOptions {
   /**
-   * Skip candidates failing isVisible. Semantic counters (role/text/label/attr)
+   * Skip candidates failing isVisible. Semantic counters (role/text/attr)
    * opt in; CSS-path probes stay visibility-blind so an emitted selector stays
    * valid even when layout hides the element.
    */

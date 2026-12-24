@@ -125,17 +125,6 @@ export function generateCandidates(el: Element, meta: ElementMetadata): LocatorC
     }
   }
 
-  const label = findAssociatedLabel(el);
-  if (label) {
-    add({
-      strategy: 'getByLabel',
-      value: `${prefix}getByLabel('${esc(label)}')`,
-      score: SCORE.label,
-      unique: countLabelMatches(el, label) === 1,
-      cssEquivalent: null,
-    });
-  }
-
   if (meta.title) {
     const css = cssAttr('title', meta.title);
     add({
@@ -426,13 +415,6 @@ function visibleRoleIndex(el: Element, role: string): number {
 function countTextMatches(el: Element, text: string): number {
   return countMatches(rootOf(el), (cand) => normalizeText(getAccessibleText(cand)) === text, {
     visibleOnly: true,
-  });
-}
-
-function countLabelMatches(el: Element, label: string): number {
-  return countMatches(rootOf(el), (cand) => findAssociatedLabel(cand) === label, {
-    visibleOnly: true,
-    scopeSelector: 'input, textarea, select, [role]',
   });
 }
 
