@@ -38,6 +38,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - `src/manifest.json` is the one manifest; `webpack.config.js` transforms it per `TARGET` (Chrome: `service_worker`; Firefox: `background.scripts` + gecko settings). New context → add a webpack entry.
 - Tests stay out of root `tsconfig.json` (use `tsconfig.test.json`): `ts-loader` builds from root and would pull Playwright's node globals into the bundle typecheck.
 - `test:scripts` lists its test file explicitly: CI's `bash` does not expand `**`. New script test → add it there.
+- PR CI runs jobs by changed path (`changes` job in `ci.yml`); unlisted paths run everything. New file no job reads → list it there.
 - Engine tests run in a real browser, not jsdom: `isVisible` reads layout, and 0×0 rects break uniqueness counts while tests still pass.
 - E2E popup opened via `newPage()` becomes the active tab → `page.bringToFront()` on the content tab before sending a command, or the relay hits the wrong tab.
 - Playwright cannot load extensions in Firefox → `tests/firefox/` drives it with Selenium. Toolbar popup is not a WebDriver window: reach it through the browser UI context (`inBrowserUi`).
