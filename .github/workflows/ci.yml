@@ -51,3 +51,6 @@ jobs:
         run: npm run test:engine
       - name: Run E2E suite
         run: npm test
+      # Uses the Firefox preinstalled on the runner; headless when CI is set.
+      - name: Run Firefox E2E suite
+        run: npm run test:firefox

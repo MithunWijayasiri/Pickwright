@@ -15,7 +15,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: '**/engine/**',
+      testIgnore: ['**/engine/**', '**/firefox/**'],
       use: { ...devices['Desktop Chrome'] },
     },
     // Engine unit tests: plain about:blank page, no extension loaded.
@@ -24,6 +24,11 @@ export default defineConfig({
       name: 'engine',
       testDir: './tests/engine',
       use: { ...devices['Desktop Chrome'] },
+    },
+    // Installed Firefox driven by Selenium: Playwright cannot load extensions in Firefox.
+    {
+      name: 'firefox',
+      testDir: './tests/firefox',
     },
   ],
 });

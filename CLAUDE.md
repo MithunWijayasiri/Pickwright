@@ -11,14 +11,16 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 | `npm run dev` | Dev build, watch mode |
 | `npm run check` | Typecheck, lint, format check, script tests — pre-push gate, same as CI `Check` job |
 | `npm run format` | Prettier write |
-| `npm run test` | Playwright E2E (builds first) |
+| `npm run test` | Playwright E2E in Chromium (builds first) |
+| `npm run test:firefox` | E2E in installed Firefox via Selenium (builds first; `CI=1` → headless) |
 | `npm run test:engine` | Locator engine unit tests (builds harness first) |
 | `cd sites && npm run dev` | Site dev server → `http://localhost:4321` (`npm ci` there once) |
 | `cd sites && npm run build` | Site build → `sites/dist/` (root base, as Vercel serves it) |
 | `cd sites && MSYS_NO_PATHCONV=1 SITE_BASE=/Pickwright npm run build` | Site build as GitHub Pages serves it (Git Bash needs `MSYS_NO_PATHCONV`) |
 
 - `npx playwright install chromium` once + after every `@playwright/test` version change (incl. pulled Dependabot bumps) — new version can need new Chromium build, `npm install` does not download it.
-- Before push: `check` + `test` green; touched `src/locator-engine/` → `test:engine` too.
+- Before push: `check` + `test` + `test:firefox` green; touched `src/locator-engine/` → `test:engine` too.
+- Verify in both browsers yourself before reporting done; never leave "not tested in Firefox" for the user. Window, popup, focus, clipboard or `chrome.*` change → cover it in `tests/firefox/` too: Chromium passing proves nothing about Firefox.
 - Task done → delete leftover `.chrome-profile-test-*` folders in project root.
 - Picker UX needs a manual check: reload at `chrome://extensions`, pick on a real page. Multi-pick cap and Escape/shortcut copy have no E2E.
 
@@ -37,6 +39,8 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - `test:scripts` lists its test file explicitly: CI's `bash` does not expand `**`. New script test → add it there.
 - Engine tests run in a real browser, not jsdom: `isVisible` reads layout, and 0×0 rects break uniqueness counts while tests still pass.
 - E2E popup opened via `newPage()` becomes the active tab → `page.bringToFront()` on the content tab before sending a command, or the relay hits the wrong tab.
+- Playwright cannot load extensions in Firefox → `tests/firefox/` drives it with Selenium. Toolbar popup is not a WebDriver window: reach it through the browser UI context (`inBrowserUi`).
+- Firefox toolbar popup: `screenX`/`screenY` = browser window position; `mozInnerScreenX`/`mozInnerScreenY` = popup position.
 - Release: `notes/release.md`. Open work: `notes/backlog.md`.
 
 ## Architecture
