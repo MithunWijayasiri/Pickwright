@@ -25,13 +25,13 @@ import {
   CopyIcon,
   CheckIcon,
   HistoryIcon,
-  OpenWindowIcon,
+  SidePanelIcon,
   SettingsIcon,
   BackIcon,
   StackIcon,
   ChevronIcon,
 } from './icons';
-import { isPanel, getTargetWindowId, focusTargetWindow, openPanel, initPanel } from './panel';
+import { isPanel, canOpenPanel, getTargetWindowId, openPanel, initPanel } from './panel';
 
 type Theme = 'dark' | 'light';
 type View = 'main' | 'settings';
@@ -235,8 +235,7 @@ const App = () => {
     sendCommand(MESSAGE_TYPES.TOGGLE_PICKER, getTargetWindowId()).then((response) => {
       if (response?.active) {
         setPickerActive(true);
-        if (isPanel) focusTargetWindow();
-        else window.close();
+        if (!isPanel) window.close();
       }
     });
   };
@@ -250,7 +249,6 @@ const App = () => {
         // The session's group appears expanded on its first pick.
         setExpandedGroup(response.sessionId ?? null);
         // Don't close popup — show stop button + count
-        if (isPanel && response.active) focusTargetWindow();
       }
     });
   };
@@ -269,6 +267,19 @@ const App = () => {
     setNotice(`Copied ${count} locator${count === 1 ? '' : 's'}`);
     setTimeout(() => setNotice(null), 2500);
   };
+
+  // Focus stays in the side panel after clicking Pick until the user clicks the page,
+  // so Escape pressed right away lands here rather than in the content script.
+  useEffect(() => {
+    if (!isPanel || !pickerActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (multiPickerActive) void stopMultiPick();
+      else togglePicker();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pickerActive, multiPickerActive]);
 
   const activePickCount =
     history.find((e): e is GroupEntry => isGroupEntry(e) && e.sessionId === activeSessionId)?.picks
@@ -420,15 +431,14 @@ const App = () => {
             </span>
             <span className="hd-ver">v{chrome.runtime.getManifest().version}</span>
             <div className="hd-actions">
-              {/* chrome.windows is missing on Firefox for Android. */}
-              {!isPanel && chrome.windows && (
+              {!isPanel && canOpenPanel && (
                 <button
                   className="hd-btn"
                   onClick={openPanel}
-                  title="Open in separate window"
-                  aria-label="Open in separate window"
+                  title="Open in side panel"
+                  aria-label="Open in side panel"
                 >
-                  <OpenWindowIcon />
+                  <SidePanelIcon />
                 </button>
               )}
               <button
@@ -447,7 +457,7 @@ const App = () => {
       <div
         className="body"
         ref={bodyRef}
-        style={view === 'settings' ? { height: settingsHeight } : undefined}
+        style={!isPanel && view === 'settings' ? { height: settingsHeight } : undefined}
       >
         {view === 'settings' ? (
           <div className="settings">

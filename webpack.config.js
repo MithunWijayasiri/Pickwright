@@ -76,8 +76,19 @@ module.exports = {
             const manifest = JSON.parse(content.toString());
             if (TARGET === 'firefox') {
               manifest.background = { scripts: ['background.js'] };
+              manifest.sidebar_action = {
+                default_panel: 'popup.html?panel=1',
+                default_title: 'Pickwright',
+                default_icon: {
+                  16: 'icons/icon-16.png',
+                  32: 'icons/icon-32.png',
+                },
+                open_at_install: false,
+              };
             } else {
               manifest.background = { service_worker: 'background.js' };
+              manifest.permissions = [...(manifest.permissions || []), 'sidePanel'];
+              manifest.side_panel = { default_path: 'popup.html?panel=1' };
               delete manifest.browser_specific_settings;
             }
             return JSON.stringify(manifest, null, 2);

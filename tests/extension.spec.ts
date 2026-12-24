@@ -344,24 +344,18 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
-  test('detached panel stays open while picking and follows the browser window', async ({
+  test('side panel stays open while picking and tracks the active tab', async ({
     extensionContext,
     extensionId,
     serverUrl,
   }) => {
-    const openPanelButton = { name: 'Open in separate window' };
-    const popupUrl = `chrome-extension://${extensionId}/popup.html`;
-    const popupPage = await extensionContext.newPage();
-    await popupPage.goto(popupUrl);
-
-    const panelOpened = extensionContext.waitForEvent('page');
-    await popupPage.getByRole('button', openPanelButton).click();
-    const panel = await panelOpened;
+    const panel = await extensionContext.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/popup.html?panel=1`);
 
     try {
       await page.bringToFront();
       await expect(panel.getByRole('button', { name: 'Settings' })).toBeVisible();
-      await expect(panel.getByRole('button', openPanelButton)).toBeHidden();
+      await expect(panel.getByRole('button', { name: 'Open in side panel' })).toBeHidden();
 
       // Reloading the page drops its picker; the panel must notice.
       await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
@@ -381,6 +375,12 @@ test.describe('Pickwright Chrome Extension E2E', () => {
         await expect(pickButton).toBeVisible();
       }
 
+      // Pressing Escape inside the panel stops picking even before clicking the page.
+      await pickButton.click();
+      await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
+      await panel.keyboard.press('Escape');
+      await expect(pickButton).toBeVisible();
+
       // The panel reflects the active tab: picking here, idle in a new tab.
       await pickButton.click();
       await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
@@ -390,73 +390,73 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       await otherTab.close();
       await page.bringToFront();
       await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
-
-      // Asking for the panel again reuses the open one.
-      const secondPopup = await extensionContext.newPage();
-      await secondPopup.goto(popupUrl);
-      const closed = secondPopup.waitForEvent('close');
-      await secondPopup.getByRole('button', openPanelButton).click();
-      await closed;
-      expect(extensionContext.pages().filter((p) => p.url().startsWith(popupUrl))).toHaveLength(1);
     } finally {
       await panel.close();
     }
   });
 
-  test('double-clicking the window icon opens a single panel', async ({
-    extensionContext,
-    extensionId,
-  }) => {
-    const popupUrl = `chrome-extension://${extensionId}/popup.html`;
-    const popupPage = await extensionContext.newPage();
-    await popupPage.goto(popupUrl);
-    const panels = () =>
-      extensionContext.pages().filter((p) => p.url().startsWith(`${popupUrl}?targetWindow`));
-
-    const closed = popupPage.waitForEvent('close');
-    await popupPage
-      .getByRole('button', { name: 'Open in separate window' })
-      .evaluate((button: HTMLElement) => {
-        button.click();
-        button.click();
-      });
-    await closed;
-
-    try {
-      await expect.poll(() => panels().length).toBeGreaterThan(0);
-      // A second window would open right behind the first.
-      await page.waitForTimeout(500);
-      expect(panels()).toHaveLength(1);
-    } finally {
-      for (const panel of panels()) await panel.close();
-    }
-  });
-
-  test('the window icon works again after opening the panel fails', async ({
+  test('clicking Open in side panel opens the Chrome side panel and closes the popup', async ({
     extensionContext,
     extensionId,
   }) => {
     const popupPage = await extensionContext.newPage();
+    const calls: chrome.sidePanel.OpenOptions[] = [];
+    await popupPage.exposeFunction('__recordSidePanelOpen', (opts: chrome.sidePanel.OpenOptions) =>
+      calls.push(opts),
+    );
     await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
-    const failure = await popupPage.evaluateHandle(() => {
-      const state = { failed: false };
-      const { create } = chrome.windows;
-      chrome.windows.create = (() => {
-        chrome.windows.create = create;
-        state.failed = true;
-        return Promise.reject(new Error('Window creation failed'));
-      }) as typeof chrome.windows.create;
-      return state;
+    // Wait for the pre-fetched windowId so openPanel() calls sidePanel.open synchronously.
+    await expect
+      .poll(() => popupPage.evaluate(() => chrome.windows.getCurrent().then((w) => w.id)))
+      .toBeDefined();
+
+    await popupPage.evaluate(() => {
+      const record = (
+        window as unknown as {
+          __recordSidePanelOpen: (opts: chrome.sidePanel.OpenOptions) => Promise<void>;
+        }
+      ).__recordSidePanelOpen;
+      chrome.sidePanel.open = ((options: chrome.sidePanel.OpenOptions) => {
+        void record(options);
+        return Promise.resolve();
+      }) as typeof chrome.sidePanel.open;
     });
 
-    const openPanel = popupPage.getByRole('button', { name: 'Open in separate window' });
-    await openPanel.click();
-    await expect.poll(() => failure.evaluate((s) => s.failed)).toBe(true);
+    const closed = popupPage.waitForEvent('close');
+    await popupPage.getByRole('button', { name: 'Open in side panel' }).click();
+    await closed;
+    expect(calls).toHaveLength(1);
+    expect(typeof calls[0].windowId).toBe('number');
+  });
 
-    const panelOpened = extensionContext.waitForEvent('page', { timeout: 5000 });
-    await openPanel.click();
-    const panel = await panelOpened;
-    await panel.close();
+  test('the side panel button works again after opening fails', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    let attempts = 0;
+    await popupPage.exposeFunction('__recordAttempt', () => ++attempts);
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    await popupPage.evaluate(() => {
+      const record = (window as unknown as { __recordAttempt: () => Promise<number> })
+        .__recordAttempt;
+      let count = 0;
+      chrome.sidePanel.open = (() => {
+        count++;
+        void record();
+        if (count === 1) return Promise.reject(new Error('Side panel failed'));
+        return Promise.resolve();
+      }) as typeof chrome.sidePanel.open;
+    });
+
+    const openBtn = popupPage.getByRole('button', { name: 'Open in side panel' });
+    await openBtn.click();
+    await expect.poll(() => attempts).toBe(1);
+
+    const closed = popupPage.waitForEvent('close');
+    await openBtn.click();
+    await closed;
+    expect(attempts).toBe(2);
   });
 
   // Hold back picker states in the panel, so the test decides when they arrive.
@@ -486,16 +486,13 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       return state;
     }, MESSAGE_TYPES.GET_PICKER_STATE);
 
-  test('detached panel ignores a late picker state from the previous page', async ({
+  test('side panel ignores a late picker state from the previous page', async ({
     extensionContext,
     extensionId,
     serverUrl,
   }) => {
-    const popupPage = await extensionContext.newPage();
-    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
-    const panelOpened = extensionContext.waitForEvent('page');
-    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
-    const panel = await panelOpened;
+    const panel = await extensionContext.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/popup.html?panel=1`);
     const otherTab = await extensionContext.newPage();
 
     try {
@@ -524,15 +521,12 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
-  test('detached panel ignores a picker state that arrives after picking stops', async ({
+  test('side panel ignores a picker state that arrives after picking stops', async ({
     extensionContext,
     extensionId,
   }) => {
-    const popupPage = await extensionContext.newPage();
-    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
-    const panelOpened = extensionContext.waitForEvent('page');
-    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
-    const panel = await panelOpened;
+    const panel = await extensionContext.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/popup.html?panel=1`);
     const otherTab = await extensionContext.newPage();
 
     try {
@@ -563,64 +557,19 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
-  test('detached panel layout fills the window after a manual resize', async ({
-    extensionContext,
-    extensionId,
-  }) => {
+  test('side panel layout fills the viewport', async ({ extensionContext, extensionId }) => {
     await page.locator('#testid-button').click();
     await expect(page.locator('#pickwright-highlight')).toBeHidden();
 
-    const popupPage = await extensionContext.newPage();
-    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
-    const panelOpened = extensionContext.waitForEvent('page');
-    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
-    const panel = await panelOpened;
+    const panel = await extensionContext.newPage();
+    await panel.setViewportSize({ width: 420, height: 900 });
+    await panel.goto(`chrome-extension://${extensionId}/popup.html?panel=1`);
 
     try {
       await expect(panel.locator('.history-list')).toBeVisible();
-      // Resizes during the initial auto-fit are ignored, so retry until one counts.
-      let width = 500;
-      await expect(async () => {
-        await panel.setViewportSize({ width: (width += 10), height: 900 });
-        await expect(panel.locator('body')).toHaveClass(/resized/, { timeout: 200 });
-      }).toPass();
-
       const list = await panel.locator('.history-list').boundingBox();
       expect(list!.y + list!.height).toBeCloseTo(900, 0);
-      expect(list!.width).toBeCloseTo(width, 0);
-    } finally {
-      await panel.close();
-    }
-  });
-
-  test('detached panel ignores a resize right after visibilitychange', async ({
-    extensionContext,
-    extensionId,
-  }) => {
-    const popupPage = await extensionContext.newPage();
-    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
-    const panelOpened = extensionContext.waitForEvent('page');
-    await popupPage.getByRole('button', { name: 'Open in separate window' }).click();
-    const panel = await panelOpened;
-
-    try {
-      await expect(panel.locator('.btn-pick-row')).toBeVisible();
-      // Let the initial auto-fit settle so resize detection is active.
-      await panel.waitForTimeout(400);
-
-      // Simulates the event order on restore; the window is never really hidden here.
-      await panel.evaluate(() => {
-        document.dispatchEvent(new Event('visibilitychange'));
-        window.dispatchEvent(new Event('resize'));
-      });
-      await expect(panel.locator('body')).not.toHaveClass(/resized/);
-
-      // A manual resize after the restore settles still ends auto-fit.
-      let width = 500;
-      await expect(async () => {
-        await panel.setViewportSize({ width: (width += 10), height: 900 });
-        await expect(panel.locator('body')).toHaveClass(/resized/, { timeout: 200 });
-      }).toPass();
+      expect(list!.width).toBeCloseTo(420, 0);
     } finally {
       await panel.close();
     }
