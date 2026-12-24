@@ -1,6 +1,7 @@
 name: CI
 
-# Run static checks + E2E suites on PRs and pushes to master (keeps Codecov base current).
+# PRs run only the jobs their changed files need; pushes to master and manual runs do everything
+# (keeps Codecov base current).
 on:
   push:
     branches: [master]
@@ -18,8 +19,48 @@ permissions:
   contents: read
 
 jobs:
+  # Skipped outside PRs. Jobs below test for != 'false', so a skipped or failed run here runs them all.
+  changes:
+    name: Changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      check: ${{ steps.filter.outputs.check }}
+      chrome: ${{ steps.filter.outputs.chrome }}
+      firefox: ${{ steps.filter.outputs.firefox }}
+    steps:
+      # HEAD is the PR merge commit; depth 2 includes its first parent, the base branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          fetch-depth: 2
+      - name: Map changed files to jobs
+        id: filter
+        shell: bash
+        run: |
+          # --no-renames lists both the old and the new path of a moved file.
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          check=false chrome=false firefox=false
+          while IFS= read -r file; do
+            case "$file" in
+              # No CI job reads these.
+              sites/* | docs/* | notes/* | .claude/* | *.md | LICENSE | codecov.yml) ;;
+              .github/ISSUE_TEMPLATE/* | .github/FUNDING.yml | .github/dependabot.yml) ;;
+              .github/workflows/pages.yml | .github/workflows/release.yml) ;;
+              # Static checks only.
+              scripts/* | .oxlintrc.json | .prettierrc) check=true ;;
+              # One browser only.
+              tests/firefox/*) check=true firefox=true ;;
+              tests/engine/* | tests/extension.spec.ts | tests/panel-scaling.spec.ts) check=true chrome=true ;;
+              # Unlisted paths run everything.
+              *) check=true chrome=true firefox=true ;;
+            esac
+          done <<< "$files"
+          printf '%s\n' "check=$check" "chrome=$chrome" "firefox=$firefox" | tee -a "$GITHUB_OUTPUT"
+
   check:
     name: Check
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.check != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -39,6 +80,8 @@ jobs:
 
   e2e-chrome:
     name: E2E Chrome
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.chrome != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -65,6 +108,8 @@ jobs:
 
   e2e-firefox:
     name: E2E Firefox
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.firefox != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4

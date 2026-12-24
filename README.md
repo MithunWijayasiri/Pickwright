@@ -68,7 +68,7 @@ In settings you can turn off copy on pick, switch between light and dark themes,
 
 ## Contributing
 
-Open an [issue](https://github.com/MithunWijayasiri/Pickwright/issues) to discuss a change first. Then branch off `master`, follow [Build from source](docs/build-from-source.md) to set up, and open a pull request against `master`. CI runs lint and the E2E tests on every pull request.
+Open an [issue](https://github.com/MithunWijayasiri/Pickwright/issues) to discuss a change first. Then branch off `master`, follow [Build from source](docs/build-from-source.md) to set up, and open a pull request against `master`. CI runs the lint and E2E jobs that your changed files need.
 
 AI-assisted contributions are welcome if you understand and have tested the change.
 
