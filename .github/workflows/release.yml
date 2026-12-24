@@ -2,18 +2,13 @@ name: Release
 
 # Manually-triggered release. Builds Chrome + Firefox packages, signs the
 # Firefox build via AMO, and publishes a GitHub Release — but only after the
-# E2E suite passes.
+# E2E suite passes. Every job checks out the commit the run was started from.
 on:
   workflow_dispatch:
     inputs:
       version:
         description: 'Release version, e.g. 0.1.0 (a leading "v" is stripped)'
         required: true
-        type: string
-      release_branch:
-        description: 'Branch to release from'
-        required: true
-        default: 'master'
         type: string
       firefox_sign:
         description: 'Sign the Firefox build via AMO (needs AMO_JWT_ISSUER / AMO_JWT_SECRET secrets)'
@@ -22,16 +17,14 @@ on:
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  e2e:
-    name: E2E Tests
+  e2e-chrome:
+    name: E2E Chrome
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
-        with:
-          ref: ${{ inputs.release_branch }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -39,17 +32,32 @@ jobs:
       - run: npm ci
       # Chromium + system deps; the test fixtures auto-add --headless=new when CI is set.
       - run: npx playwright install --with-deps chromium
-      - name: Run E2E suite
+      - name: Run Chrome E2E suite
         run: npm test
 
-  release:
-    name: Build & Release
-    needs: e2e
+  e2e-firefox:
+    name: E2E Firefox
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          ref: ${{ inputs.release_branch }}
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Uses the Firefox preinstalled on the runner; headless when CI is set.
+      - name: Run Firefox E2E suite
+        run: npm run test:firefox
+
+  release:
+    name: Build & Release
+    needs: [e2e-chrome, e2e-firefox]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -97,7 +105,7 @@ jobs:
           git add package.json src/manifest.json package-lock.json
           git commit -m "chore(release): v${{ steps.ver.outputs.version }}" || echo "Nothing to commit"
           git tag "v${{ steps.ver.outputs.version }}"
-          git push origin HEAD:${{ inputs.release_branch }}
+          git push origin HEAD:${{ github.ref_name }}
           git push origin "v${{ steps.ver.outputs.version }}"
 
       - name: Create GitHub Release

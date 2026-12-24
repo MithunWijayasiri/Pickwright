@@ -41,10 +41,17 @@ export async function openPanel(): Promise<void> {
       await chrome.windows.update(panelWindowId, { focused: true });
     } else {
       const { id } = await chrome.windows.getCurrent();
+      // In a Firefox popup, screenX/screenY are the browser window's position.
+      const { mozInnerScreenX = screenX, mozInnerScreenY = screenY } = window as Window & {
+        mozInnerScreenX?: number;
+        mozInnerScreenY?: number;
+      };
       await chrome.windows.create({
         url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
         type: 'popup',
-        width: innerWidth,
+        left: Math.round(mozInnerScreenX),
+        top: Math.round(mozInnerScreenY),
+        width: PANEL_WIDTH,
         height: innerHeight,
       });
     }
@@ -55,14 +62,13 @@ export async function openPanel(): Promise<void> {
   }
 }
 
-// Sizes the window to its content, as browsers do for the toolbar popup. The
+// Sizes the window height to its content, as browsers do for the toolbar popup. The
 // first resize by the user ends it: the layout then fills the window instead.
 async function autoFitWindow(): Promise<void> {
   let fittedAt = 0;
   let restoredAt = 0;
   let settleUntil = 0;
-  let widthFitted = false;
-  let fittedWidth: number | undefined;
+  let initialWidth: number | undefined;
   let stopped = false;
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -71,15 +77,11 @@ async function autoFitWindow(): Promise<void> {
     if (stopped || document.hidden || outerHeight < innerHeight) return false;
     const { state } = await chrome.windows.getCurrent();
     if (stopped || document.hidden || state !== 'normal' || outerHeight < innerHeight) return false;
-    const includeWidth = !widthFitted;
-    widthFitted = true;
     fittedAt = performance.now();
     const contentHeight = Math.min(document.body.offsetHeight + ROUNDING_SLACK, MAX_HEIGHT);
     const height = contentHeight + outerHeight - innerHeight;
-    const size = includeWidth
-      ? { width: PANEL_WIDTH + outerWidth - innerWidth, height }
-      : { height };
-    await chrome.windows.update(chrome.windows.WINDOW_ID_CURRENT, size);
+    // Without a width, each update can widen the window under fractional display scaling.
+    await chrome.windows.update(chrome.windows.WINDOW_ID_CURRENT, { width: PANEL_WIDTH, height });
     return true;
   };
 
@@ -90,16 +92,8 @@ async function autoFitWindow(): Promise<void> {
     settleUntil = restoredAt + FIT_SETTLE_MS;
     settleTimer = setTimeout(async () => {
       if (stopped || document.hidden) return;
-      const needsWidth = !widthFitted;
-      if (needsWidth || (refit && fittedAt < restoredAt)) {
-        if (!(await fit())) return;
-        // Wait for the initial width fit to finish before reading outerWidth.
-        if (needsWidth) {
-          settle(false);
-          return;
-        }
-      }
-      if (fittedWidth === undefined && outerHeight >= innerHeight) fittedWidth = outerWidth;
+      if (refit && fittedAt < restoredAt && !(await fit())) return;
+      if (initialWidth === undefined && outerHeight >= innerHeight) initialWidth = outerWidth;
     }, FIT_SETTLE_MS);
   };
 
@@ -107,9 +101,9 @@ async function autoFitWindow(): Promise<void> {
     if (document.hidden) return;
     const now = performance.now();
     if (now < settleUntil) return;
-    // Only the first fit sets the width; later width changes come from the user.
+    // Fits keep the width, so a width change comes from the user.
     const widthChanged =
-      fittedWidth !== undefined && Math.abs(outerWidth - fittedWidth) > ROUNDING_SLACK;
+      initialWidth !== undefined && Math.abs(outerWidth - initialWidth) > ROUNDING_SLACK;
     if (!widthChanged && now - fittedAt < FIT_SETTLE_MS) return;
     stopped = true;
     clearTimeout(settleTimer);

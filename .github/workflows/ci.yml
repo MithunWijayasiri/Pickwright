@@ -10,7 +10,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Both jobs only read the repo; no job needs a writable GITHUB_TOKEN.
+# All jobs only read the repo; no job needs a writable GITHUB_TOKEN.
 permissions:
   contents: read
 
@@ -34,8 +34,8 @@ jobs:
       - run: npm run build:firefox
       - run: npx web-ext lint --source-dir=dist-firefox
 
-  e2e:
-    name: E2E Tests
+  e2e-chrome:
+    name: E2E Chrome
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -49,5 +49,19 @@ jobs:
       # Engine unit tests first — seconds, and localises locator regressions.
       - name: Run engine unit tests
         run: npm run test:engine
-      - name: Run E2E suite
+      - name: Run Chrome E2E suite
         run: npm test
+
+  e2e-firefox:
+    name: E2E Firefox
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Uses the Firefox preinstalled on the runner; headless when CI is set.
+      - name: Run Firefox E2E suite
+        run: npm run test:firefox

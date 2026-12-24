@@ -21,10 +21,9 @@ The Firefox add-on identity (`browser_specific_settings.gecko.id`) and data-coll
 
 ## Cutting a release
 
-1. Go to **Actions → Release → Run workflow**.
+1. Go to **Actions → Release → Run workflow**, pick the branch to release under **Use workflow from**.
 2. Fill in the inputs:
    - **version** — e.g. `0.1.0` (a leading `v` is stripped automatically)
-   - **release_branch** — defaults to `master`
    - **firefox_sign** — `true` once AMO secrets are set, otherwise `false`
 3. Run it. The workflow will:
    - run the E2E suite (gate — release is skipped if it fails)
