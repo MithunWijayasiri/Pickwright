@@ -35,21 +35,20 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 
 ## Build and tests
 
-- `src/manifest.json` is the one manifest; `webpack.config.js` transforms it per `TARGET` (Chrome: `service_worker`; Firefox: `background.scripts` + gecko settings). New context → add a webpack entry.
+- `src/manifest.json` is the one manifest; `webpack.config.js` transforms it per `TARGET` (Chrome: `service_worker` + `side_panel`; Firefox: `background.scripts` + `sidebar_action` + gecko settings). New context → add a webpack entry.
 - Tests stay out of root `tsconfig.json` (use `tsconfig.test.json`): `ts-loader` builds from root and would pull Playwright's node globals into the bundle typecheck.
 - `test:scripts` lists its test file explicitly: CI's `bash` does not expand `**`. New script test → add it there.
 - PR CI runs jobs by changed path (`changes` job in `ci.yml`); unlisted paths run everything. New file no job reads → list it there.
 - Engine tests run in a real browser, not jsdom: `isVisible` reads layout, and 0×0 rects break uniqueness counts while tests still pass.
 - E2E popup opened via `newPage()` becomes the active tab → `page.bringToFront()` on the content tab before sending a command, or the relay hits the wrong tab.
-- Playwright cannot load extensions in Firefox → `tests/firefox/` drives it with Selenium. Toolbar popup is not a WebDriver window: reach it through the browser UI context (`inBrowserUi`).
-- Firefox toolbar popup: `screenX`/`screenY` = browser window position; `mozInnerScreenX`/`mozInnerScreenY` = popup position.
+- Playwright cannot load extensions in Firefox → `tests/firefox/` drives it with Selenium. Toolbar popup and sidebar are not WebDriver windows: reach them through the browser UI context (`inBrowserUi`).
 - Release: `docs/release.md`. Open work: `docs/backlog.md`. `notes/` is local-only (gitignored) → never reference it from tracked files.
 
 ## Architecture
 
 - `src/background/index.ts` — service worker: command relay, history writes
 - `src/content/` — picker, injected into `<all_urls>`
-- `src/popup/` — React popup; also runs as the detached panel (`panel.ts`)
+- `src/popup/` — React popup; also runs as the side panel / Firefox sidebar (`panel.ts`)
 - `src/shared/` — messaging, storage, settings
 - `src/locator-engine/` — `generate.ts` builds candidates → `score.ts` picks lowest-scoring unique one. Rules: `.claude/rules/locator-engine.md`
 - `sites/` — separate Astro site, not covered by root `check` or CI. Rules: `.claude/rules/site.md`. Strategy order changed → update `sites/src/data/demo.ts`
@@ -75,9 +74,12 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - Same-origin iframes at any depth: listeners, coordinates (`offsetToTop`) and `frameLocator` chain all recurse. Each frame selector is unique within its own parent document, not the top one. Open shadow roots only.
 - Listeners attach only after settings load; `activationId` drops results from a superseded activation.
 
-### Detached panel
+### Side panel & detached window
 
-- Commands carry `windowId` (last focused non-panel window); absent → current window. Keyboard shortcut no-ops while the panel has focus.
-- Navigation kills the content script without `PICKER_DEACTIVATED` → panel re-syncs state on focus, tab switch and page load.
-- Starting a pick focuses the target window: page needs focus for Escape + clipboard.
-- Auto-fit height ends at the first user resize; never fit while the user drags. Playwright viewport emulation hides sizing bugs → measure with `viewport: null`.
+- Side panel: Chrome `chrome.sidePanel` (`side_panel`) + Firefox `sidebar_action` (`open_at_install: false`); loads `popup.html?panel=1`.
+- Detached window: fixed 380×600 popup window (`popup.html?targetWindow=<id>`), deduplicated via `isOpeningWindow` + `chrome.storage.session` key `panelWindowId`.
+- `isPanel` is true for both modes (`index.tsx` `.panel` class, hides open-mode buttons, skips `window.close()` and `settingsHeight`).
+- Side panel open requires a synchronous user gesture: `panel.ts` pre-fetches `ownWindowId` on popup mount so `chrome.sidePanel.open({ windowId })` runs without a preceding `await`.
+- Commands carry target window ID (`ownWindowId` in side panel, `targetWindowId` in detached window, `undefined` in toolbar popup). `focusTargetWindow()` focuses the target only in detached mode.
+- Navigation kills the content script without `PICKER_DEACTIVATED` → both modes re-sync state on tab switch and page load; detached mode also tracks `windows.onFocusChanged`.
+- Focus stays in the panel after clicking Pick until the user clicks the page → both modes listen for `Escape` while picking and forward stop.

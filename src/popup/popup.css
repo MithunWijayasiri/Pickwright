@@ -93,7 +93,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- Detached panel ---------- */
+/* ---------- Side panel ---------- */
 /* Overrides the dark first-paint background in popup.html. */
 :root {
   background: var(--surface-base);
@@ -104,38 +104,38 @@ body.panel {
   min-width: 280px;
 }
 
-/* Resized by the user: fill the window, history and settings take the spare height. */
-.resized .pw {
+/* Side panel fills the browser-controlled viewport; history and settings take spare height. */
+.panel .pw {
   height: 100vh;
 }
 
-.resized .hd {
+.panel .hd {
   flex-shrink: 0;
 }
 
-.resized .body {
+.panel .body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
 }
 
-.resized .btn-pick-row {
+.panel .btn-pick-row {
   flex-wrap: wrap;
 }
 
-.resized .btn-pick-row .btn {
+.panel .btn-pick-row .btn {
   flex: 1 1 150px;
   white-space: nowrap;
 }
 
-.resized .history:has(.history-list) {
+.panel .history:has(.history-list) {
   flex: 1;
   min-height: 120px;
   display: flex;
   flex-direction: column;
 }
 
-.resized .history-list {
+.panel .history-list {
   flex: 1;
   max-height: none;
 }

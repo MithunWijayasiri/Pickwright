@@ -1,147 +1,124 @@
-// Detached panel: popup.html in its own window, which stays open while picking.
-// Commands target the last focused browser window, never the panel itself.
+// Persistent modes: side panel (?panel=1) and detached popup window (?targetWindow=<id>).
+
+interface FirefoxSidebarAction {
+  open?: () => Promise<void>;
+}
 
 const TARGET_PARAM = 'targetWindow';
 const PANEL_WINDOW_KEY = 'panelWindowId';
-// Toolbar popup size: body width in popup.css, and the browser's height limit.
-const PANEL_WIDTH = 360;
-const MAX_HEIGHT = 600;
-// Fractional display scaling can round the window a pixel short, which shows a scrollbar.
-const ROUNDING_SLACK = 2;
-// A resize event this soon after a fit comes from the fit, not from the user.
-const FIT_SETTLE_MS = 300;
+const WINDOW_WIDTH = 380;
+const WINDOW_HEIGHT = 600;
 
-const targetParam = new URLSearchParams(location.search).get(TARGET_PARAM);
-export const isPanel = targetParam !== null;
+const getFirefoxSidebarAction = (): FirefoxSidebarAction | undefined =>
+  (globalThis as { browser?: { sidebarAction?: FirefoxSidebarAction } }).browser?.sidebarAction;
 
-let targetWindowId = isPanel ? Number(targetParam) : undefined;
+const hasChromeSidePanel = () => typeof chrome.sidePanel?.open === 'function';
+
+const params = new URLSearchParams(location.search);
+const isSidePanel = params.has('panel');
+const targetParam = params.get(TARGET_PARAM);
+const isDetachedWindow = targetParam !== null;
+
+export const isPanel = isSidePanel || isDetachedWindow;
+
+// Missing on Firefox for Android and browsers without side panel support.
+export const canOpenSidePanel = Boolean(hasChromeSidePanel() || getFirefoxSidebarAction()?.open);
+
+// Pre-fetched on popup mount: chrome.sidePanel.open() requires a synchronous user
+// gesture and throws if preceded by an await.
+let ownWindowId: number | undefined;
+if (!isPanel && hasChromeSidePanel() && chrome.windows) {
+  chrome.windows.getCurrent((win) => {
+    ownWindowId = win?.id;
+  });
+}
+
+let targetWindowId: number | undefined = isDetachedWindow ? Number(targetParam) : undefined;
+let isOpeningWindow = false;
 
 // undefined in the toolbar popup, where the background uses the current window.
-export const getTargetWindowId = () => targetWindowId;
+export const getTargetWindowId = () => (isSidePanel ? ownWindowId : targetWindowId);
 
-export const focusTargetWindow = () => {
-  if (targetWindowId !== undefined) chrome.windows.update(targetWindowId, { focused: true });
-};
-
-// Reset only on failure: the popup closes once the panel is open.
-let isOpening = false;
-
-/** Focus the open panel, or open one targeting the current window. */
-export async function openPanel(): Promise<void> {
-  // The panel stores its id only after loading, so a double-click would open two.
-  if (isOpening) return;
-  isOpening = true;
-  try {
-    const stored =
-      await chrome.storage.session.get<Record<string, number | undefined>>(PANEL_WINDOW_KEY);
-    const panelWindowId = stored[PANEL_WINDOW_KEY];
-    // The stored id outlives a closed panel, so it is checked against open windows.
-    const openWindows = await chrome.windows.getAll();
-    if (panelWindowId !== undefined && openWindows.some((w) => w.id === panelWindowId)) {
-      await chrome.windows.update(panelWindowId, { focused: true });
-    } else {
-      const { id } = await chrome.windows.getCurrent();
-      // In a Firefox popup, screenX/screenY are the browser window's position.
-      const { mozInnerScreenX = screenX, mozInnerScreenY = screenY } = window as Window & {
-        mozInnerScreenX?: number;
-        mozInnerScreenY?: number;
-      };
-      await chrome.windows.create({
-        url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
-        type: 'popup',
-        left: Math.round(mozInnerScreenX),
-        top: Math.round(mozInnerScreenY),
-        width: PANEL_WIDTH,
-        height: innerHeight,
-      });
-    }
-    window.close();
-  } catch (error) {
-    isOpening = false;
-    throw error;
+/** Focus the browser window being picked when running in a detached window. */
+export function focusTargetWindow(): void {
+  if (isDetachedWindow && targetWindowId !== undefined) {
+    chrome.windows.update(targetWindowId, { focused: true });
   }
 }
 
-// Sizes the window height to its content, as browsers do for the toolbar popup. The
-// first resize by the user ends it: the layout then fills the window instead.
-async function autoFitWindow(): Promise<void> {
-  let fittedAt = 0;
-  let restoredAt = 0;
-  let settleUntil = 0;
-  let initialWidth: number | undefined;
-  let stopped = false;
-  let settleTimer: ReturnType<typeof setTimeout> | undefined;
-
-  const fit = async () => {
-    // Minimized windows report bogus outer sizes; hidden ones defer resize events until shown.
-    if (stopped || document.hidden || outerHeight < innerHeight) return false;
-    const { state } = await chrome.windows.getCurrent();
-    if (stopped || document.hidden || state !== 'normal' || outerHeight < innerHeight) return false;
-    fittedAt = performance.now();
-    const contentHeight = Math.min(document.body.offsetHeight + ROUNDING_SLACK, MAX_HEIGHT);
-    const height = contentHeight + outerHeight - innerHeight;
-    // Without a width, each update can widen the window under fractional display scaling.
-    await chrome.windows.update(chrome.windows.WINDOW_ID_CURRENT, { width: PANEL_WIDTH, height });
-    return true;
-  };
-
-  // Ignores all resizes for FIT_SETTLE_MS: deferred ones arrive right after the window shows.
-  const settle = (refit: boolean) => {
-    clearTimeout(settleTimer);
-    restoredAt = performance.now();
-    settleUntil = restoredAt + FIT_SETTLE_MS;
-    settleTimer = setTimeout(async () => {
-      if (stopped || document.hidden) return;
-      if (refit && fittedAt < restoredAt && !(await fit())) return;
-      if (initialWidth === undefined && outerHeight >= innerHeight) initialWidth = outerWidth;
-    }, FIT_SETTLE_MS);
-  };
-
-  const onResize = () => {
-    if (document.hidden) return;
-    const now = performance.now();
-    if (now < settleUntil) return;
-    // Fits keep the width, so a width change comes from the user.
-    const widthChanged =
-      initialWidth !== undefined && Math.abs(outerWidth - initialWidth) > ROUNDING_SLACK;
-    if (!widthChanged && now - fittedAt < FIT_SETTLE_MS) return;
-    stopped = true;
-    clearTimeout(settleTimer);
-    observer.disconnect();
-    window.removeEventListener('resize', onResize);
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-    document.body.classList.add('resized');
-  };
-
-  const onVisibilityChange = () => {
-    if (!document.hidden) settle(true);
-  };
-
-  const observer = new ResizeObserver(() => void fit());
-
-  if (await fit()) settle(false);
-  observer.observe(document.body);
-  window.addEventListener('resize', onResize);
-  document.addEventListener('visibilitychange', onVisibilityChange);
+/** Open Pickwright in the browser's side panel / sidebar and close the toolbar popup. */
+export async function openSidePanel(): Promise<void> {
+  const sidebar = getFirefoxSidebarAction();
+  if (sidebar?.open) {
+    await sidebar.open();
+    window.close();
+    return;
+  }
+  if (hasChromeSidePanel()) {
+    const windowId = ownWindowId ?? (await chrome.windows.getCurrent()).id;
+    if (windowId === undefined) return;
+    await chrome.sidePanel.open({ windowId });
+    window.close();
+  }
 }
 
-/** Track the target window; onChange fires when its page or the focused window changes. */
+/** Open Pickwright in a fixed-size detached popup window, or focus the existing one. */
+export async function openWindow(): Promise<void> {
+  if (isOpeningWindow) return;
+  isOpeningWindow = true;
+  try {
+    const stored = await chrome.storage.session.get(PANEL_WINDOW_KEY);
+    const panelWindowId = stored[PANEL_WINDOW_KEY];
+    if (typeof panelWindowId === 'number') {
+      const windows = await chrome.windows.getAll();
+      if (windows.some((w) => w.id === panelWindowId)) {
+        await chrome.windows.update(panelWindowId, { focused: true });
+        window.close();
+        return;
+      }
+    }
+    const { id } = await chrome.windows.getCurrent();
+    await chrome.windows.create({
+      url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
+      type: 'popup',
+      width: WINDOW_WIDTH,
+      height: WINDOW_HEIGHT,
+    });
+    window.close();
+  } catch (err) {
+    isOpeningWindow = false;
+    throw err;
+  }
+}
+
+/** Track the panel's browser window; onChange fires on focus, tab switch, or page load. */
 export async function initPanel(onChange: () => void): Promise<void> {
   const { id: ownId } = await chrome.windows.getCurrent();
-  chrome.windows.onFocusChanged.addListener((windowId) => {
-    if (windowId === chrome.windows.WINDOW_ID_NONE) return;
-    if (windowId !== ownId) targetWindowId = windowId;
-    onChange();
-  });
-  chrome.tabs.onActivated.addListener(({ windowId }) => {
-    if (windowId === targetWindowId) onChange();
-  });
-  // Navigation drops the page's picker without a PICKER_DEACTIVATED broadcast.
-  chrome.tabs.onUpdated.addListener((_tabId, { status }, tab) => {
-    if (status === 'complete' && tab.active && tab.windowId === targetWindowId) onChange();
-  });
-
-  await chrome.storage.session.set({ [PANEL_WINDOW_KEY]: ownId });
-
-  await autoFitWindow();
+  if (isSidePanel) {
+    ownWindowId = ownId;
+    chrome.tabs.onActivated.addListener(({ windowId }) => {
+      if (windowId === ownWindowId) onChange();
+    });
+    // Navigation drops the page's picker without a PICKER_DEACTIVATED broadcast.
+    chrome.tabs.onUpdated.addListener((_tabId, { status }, tab) => {
+      if (status === 'complete' && tab.active && tab.windowId === ownWindowId) onChange();
+    });
+    window.addEventListener('focus', onChange);
+    return;
+  }
+  if (isDetachedWindow) {
+    await chrome.storage.session.set({ [PANEL_WINDOW_KEY]: ownId });
+    chrome.windows.onFocusChanged.addListener((windowId) => {
+      if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+      if (windowId !== ownId) targetWindowId = windowId;
+      onChange();
+    });
+    chrome.tabs.onActivated.addListener(({ windowId }) => {
+      if (windowId === targetWindowId) onChange();
+    });
+    // Navigation drops the page's picker without a PICKER_DEACTIVATED broadcast.
+    chrome.tabs.onUpdated.addListener((_tabId, { status }, tab) => {
+      if (status === 'complete' && tab.active && tab.windowId === targetWindowId) onChange();
+    });
+  }
 }

@@ -25,13 +25,22 @@ import {
   CopyIcon,
   CheckIcon,
   HistoryIcon,
+  SidePanelIcon,
   OpenWindowIcon,
   SettingsIcon,
   BackIcon,
   StackIcon,
   ChevronIcon,
 } from './icons';
-import { isPanel, getTargetWindowId, focusTargetWindow, openPanel, initPanel } from './panel';
+import {
+  isPanel,
+  canOpenSidePanel,
+  getTargetWindowId,
+  focusTargetWindow,
+  openSidePanel,
+  openWindow,
+  initPanel,
+} from './panel';
 
 type Theme = 'dark' | 'light';
 type View = 'main' | 'settings';
@@ -188,8 +197,11 @@ const App = () => {
     chrome.commands.getAll((commands) => {
       setShortcut(commands.find((c) => c.name === 'toggle-picker')?.shortcut ?? '');
     });
-    syncPickerState();
-    if (isPanel) initPanel(syncPickerState);
+    if (isPanel) {
+      void initPanel(syncPickerState).then(syncPickerState);
+    } else {
+      syncPickerState();
+    }
     // Restore history and the most-recent pick as the result card (the popup is
     // usually closed when the pick happens, so this rebuilds the result state).
     getHistory().then((h) => {
@@ -204,8 +216,16 @@ const App = () => {
       }
     });
 
-    const listener = (message: Message) => {
+    const listener = (message: Message, sender: chrome.runtime.MessageSender) => {
       if (message.type === MESSAGE_TYPES.PICKER_DEACTIVATED) {
+        const targetWindowId = getTargetWindowId();
+        if (
+          isPanel &&
+          sender.tab?.windowId !== undefined &&
+          sender.tab.windowId !== targetWindowId
+        ) {
+          return;
+        }
         // A sync still in flight may carry the state from before the deactivation.
         latestSyncId.current++;
         setPickerActive(false);
@@ -235,8 +255,8 @@ const App = () => {
     sendCommand(MESSAGE_TYPES.TOGGLE_PICKER, getTargetWindowId()).then((response) => {
       if (response?.active) {
         setPickerActive(true);
-        if (isPanel) focusTargetWindow();
-        else window.close();
+        focusTargetWindow();
+        if (!isPanel) window.close();
       }
     });
   };
@@ -249,8 +269,8 @@ const App = () => {
         setActiveSessionId(response.sessionId ?? null);
         // The session's group appears expanded on its first pick.
         setExpandedGroup(response.sessionId ?? null);
+        if (response.active) focusTargetWindow();
         // Don't close popup — show stop button + count
-        if (isPanel && response.active) focusTargetWindow();
       }
     });
   };
@@ -269,6 +289,18 @@ const App = () => {
     setNotice(`Copied ${count} locator${count === 1 ? '' : 's'}`);
     setTimeout(() => setNotice(null), 2500);
   };
+
+  // Focus stays in the side panel after clicking Pick until the user clicks the page,
+  // so Escape pressed right away lands here rather than in the content script.
+  useEffect(() => {
+    if (!isPanel || !pickerActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      void stopMultiPick();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pickerActive]);
 
   const activePickCount =
     history.find((e): e is GroupEntry => isGroupEntry(e) && e.sessionId === activeSessionId)?.picks
@@ -420,16 +452,29 @@ const App = () => {
             </span>
             <span className="hd-ver">v{chrome.runtime.getManifest().version}</span>
             <div className="hd-actions">
-              {/* chrome.windows is missing on Firefox for Android. */}
-              {!isPanel && chrome.windows && (
-                <button
-                  className="hd-btn"
-                  onClick={openPanel}
-                  title="Open in separate window"
-                  aria-label="Open in separate window"
-                >
-                  <OpenWindowIcon />
-                </button>
+              {!isPanel && (
+                <>
+                  {canOpenSidePanel && (
+                    <button
+                      className="hd-btn"
+                      onClick={openSidePanel}
+                      title="Open in side panel"
+                      aria-label="Open in side panel"
+                    >
+                      <SidePanelIcon />
+                    </button>
+                  )}
+                  {chrome.windows && (
+                    <button
+                      className="hd-btn"
+                      onClick={openWindow}
+                      title="Open in new window"
+                      aria-label="Open in new window"
+                    >
+                      <OpenWindowIcon />
+                    </button>
+                  )}
+                </>
               )}
               <button
                 className="hd-btn"
@@ -447,7 +492,7 @@ const App = () => {
       <div
         className="body"
         ref={bodyRef}
-        style={view === 'settings' ? { height: settingsHeight } : undefined}
+        style={!isPanel && view === 'settings' ? { height: settingsHeight } : undefined}
       >
         {view === 'settings' ? (
           <div className="settings">

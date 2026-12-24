@@ -62,6 +62,13 @@ export const BackIcon = ({ className }: IconProps) => (
   </svg>
 );
 
+export const SidePanelIcon = ({ className }: IconProps) => (
+  <svg {...base(className)}>
+    <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+    <line x1="10" y1="2.5" x2="10" y2="13.5" />
+  </svg>
+);
+
 export const OpenWindowIcon = ({ className }: IconProps) => (
   <svg {...base(className)}>
     <path d="M7 3H4a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 4 13.5h7.5A1.5 1.5 0 0 0 13 12V9" />
