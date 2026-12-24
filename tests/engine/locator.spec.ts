@@ -5,8 +5,20 @@
 
 import { test, expect, Page } from '@playwright/test';
 import path from 'path';
+import { addCoverage } from '../coverage';
 
 const HARNESS = path.resolve(__dirname, '../../dist/engine-harness.js');
+
+if (process.env.COVERAGE) {
+  test.beforeEach(async ({ page }) => {
+    await page.coverage.startJSCoverage({ resetOnNavigation: false });
+  });
+
+  test.afterEach(async ({ page }) => {
+    const entries = await page.coverage.stopJSCoverage();
+    await addCoverage(entries);
+  });
+}
 
 type Case = {
   name: string;

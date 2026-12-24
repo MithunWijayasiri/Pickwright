@@ -7,6 +7,7 @@ pickwright-*.zip
 *.js.map
 test-results/
 playwright-report/
+coverage/
 .chrome-profile-test-*
 
 # Local-only references
