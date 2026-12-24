@@ -74,10 +74,12 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - Same-origin iframes at any depth: listeners, coordinates (`offsetToTop`) and `frameLocator` chain all recurse. Each frame selector is unique within its own parent document, not the top one. Open shadow roots only.
 - Listeners attach only after settings load; `activationId` drops results from a superseded activation.
 
-### Side panel
+### Side panel & detached window
 
-- Chrome `chrome.sidePanel` (`side_panel`) + Firefox `sidebar_action` (`open_at_install: false`); both load `popup.html?panel=1`.
-- Opening requires a synchronous user gesture: `panel.ts` pre-fetches `windowId` on popup mount so `chrome.sidePanel.open({ windowId })` runs without a preceding `await`.
-- Commands carry `ownWindowId` (the panel's browser window); absent → current window.
-- Navigation kills the content script without `PICKER_DEACTIVATED` → panel re-syncs state on tab switch and page load.
-- Focus stays in the panel after clicking Pick until the user clicks the page → panel listens for `Escape` while picking and forwards stop.
+- Side panel: Chrome `chrome.sidePanel` (`side_panel`) + Firefox `sidebar_action` (`open_at_install: false`); loads `popup.html?panel=1`.
+- Detached window: fixed 380×600 popup window (`popup.html?targetWindow=<id>`), deduplicated via `isOpeningWindow` + `chrome.storage.session` key `panelWindowId`.
+- `isPanel` is true for both modes (`index.tsx` `.panel` class, hides open-mode buttons, skips `window.close()` and `settingsHeight`).
+- Side panel open requires a synchronous user gesture: `panel.ts` pre-fetches `ownWindowId` on popup mount so `chrome.sidePanel.open({ windowId })` runs without a preceding `await`.
+- Commands carry target window ID (`ownWindowId` in side panel, `targetWindowId` in detached window, `undefined` in toolbar popup). `focusTargetWindow()` focuses the target only in detached mode.
+- Navigation kills the content script without `PICKER_DEACTIVATED` → both modes re-sync state on tab switch and page load; detached mode also tracks `windows.onFocusChanged`.
+- Focus stays in the panel after clicking Pick until the user clicks the page → both modes listen for `Escape` while picking and forward stop.

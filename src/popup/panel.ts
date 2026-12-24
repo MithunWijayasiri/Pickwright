@@ -1,19 +1,28 @@
-// Side panel (Chrome sidePanel / Firefox sidebar_action): popup.html docked in
-// the browser window so it stays open while picking.
+// Persistent modes: side panel (?panel=1) and detached popup window (?targetWindow=<id>).
 
 interface FirefoxSidebarAction {
   open?: () => Promise<void>;
 }
+
+const TARGET_PARAM = 'targetWindow';
+const PANEL_WINDOW_KEY = 'panelWindowId';
+const WINDOW_WIDTH = 380;
+const WINDOW_HEIGHT = 600;
 
 const getFirefoxSidebarAction = (): FirefoxSidebarAction | undefined =>
   (globalThis as { browser?: { sidebarAction?: FirefoxSidebarAction } }).browser?.sidebarAction;
 
 const hasChromeSidePanel = () => typeof chrome.sidePanel?.open === 'function';
 
-export const isPanel = new URLSearchParams(location.search).has('panel');
+const params = new URLSearchParams(location.search);
+const isSidePanel = params.has('panel');
+const targetParam = params.get(TARGET_PARAM);
+const isDetachedWindow = targetParam !== null;
+
+export const isPanel = isSidePanel || isDetachedWindow;
 
 // Missing on Firefox for Android and browsers without side panel support.
-export const canOpenPanel = Boolean(hasChromeSidePanel() || getFirefoxSidebarAction()?.open);
+export const canOpenSidePanel = Boolean(hasChromeSidePanel() || getFirefoxSidebarAction()?.open);
 
 // Pre-fetched on popup mount: chrome.sidePanel.open() requires a synchronous user
 // gesture and throws if preceded by an await.
@@ -24,11 +33,21 @@ if (!isPanel && hasChromeSidePanel() && chrome.windows) {
   });
 }
 
+let targetWindowId: number | undefined = isDetachedWindow ? Number(targetParam) : undefined;
+let isOpeningWindow = false;
+
 // undefined in the toolbar popup, where the background uses the current window.
-export const getTargetWindowId = () => (isPanel ? ownWindowId : undefined);
+export const getTargetWindowId = () => (isSidePanel ? ownWindowId : targetWindowId);
+
+/** Focus the browser window being picked when running in a detached window. */
+export function focusTargetWindow(): void {
+  if (isDetachedWindow && targetWindowId !== undefined) {
+    chrome.windows.update(targetWindowId, { focused: true });
+  }
+}
 
 /** Open Pickwright in the browser's side panel / sidebar and close the toolbar popup. */
-export async function openPanel(): Promise<void> {
+export async function openSidePanel(): Promise<void> {
   const sidebar = getFirefoxSidebarAction();
   if (sidebar?.open) {
     await sidebar.open();
@@ -43,15 +62,62 @@ export async function openPanel(): Promise<void> {
   }
 }
 
-/** Track the panel's browser window; onChange fires on tab switch or page load. */
+/** Open Pickwright in a fixed-size detached popup window, or focus the existing one. */
+export async function openWindow(): Promise<void> {
+  if (isOpeningWindow) return;
+  isOpeningWindow = true;
+  try {
+    const stored = await chrome.storage.session.get(PANEL_WINDOW_KEY);
+    const panelWindowId = stored[PANEL_WINDOW_KEY];
+    if (typeof panelWindowId === 'number') {
+      const windows = await chrome.windows.getAll();
+      if (windows.some((w) => w.id === panelWindowId)) {
+        await chrome.windows.update(panelWindowId, { focused: true });
+        window.close();
+        return;
+      }
+    }
+    const { id } = await chrome.windows.getCurrent();
+    await chrome.windows.create({
+      url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
+      type: 'popup',
+      width: WINDOW_WIDTH,
+      height: WINDOW_HEIGHT,
+    });
+    window.close();
+  } catch (err) {
+    isOpeningWindow = false;
+    throw err;
+  }
+}
+
+/** Track the panel's browser window; onChange fires on focus, tab switch, or page load. */
 export async function initPanel(onChange: () => void): Promise<void> {
-  const { id } = await chrome.windows.getCurrent();
-  ownWindowId = id;
-  chrome.tabs.onActivated.addListener(({ windowId }) => {
-    if (windowId === ownWindowId) onChange();
-  });
-  // Navigation drops the page's picker without a PICKER_DEACTIVATED broadcast.
-  chrome.tabs.onUpdated.addListener((_tabId, { status }, tab) => {
-    if (status === 'complete' && tab.active && tab.windowId === ownWindowId) onChange();
-  });
+  const { id: ownId } = await chrome.windows.getCurrent();
+  if (isSidePanel) {
+    ownWindowId = ownId;
+    chrome.tabs.onActivated.addListener(({ windowId }) => {
+      if (windowId === ownWindowId) onChange();
+    });
+    // Navigation drops the page's picker without a PICKER_DEACTIVATED broadcast.
+    chrome.tabs.onUpdated.addListener((_tabId, { status }, tab) => {
+      if (status === 'complete' && tab.active && tab.windowId === ownWindowId) onChange();
+    });
+    return;
+  }
+  if (isDetachedWindow) {
+    await chrome.storage.session.set({ [PANEL_WINDOW_KEY]: ownId });
+    chrome.windows.onFocusChanged.addListener((windowId) => {
+      if (windowId === chrome.windows.WINDOW_ID_NONE || windowId === ownId) return;
+      targetWindowId = windowId;
+      onChange();
+    });
+    chrome.tabs.onActivated.addListener(({ windowId }) => {
+      if (windowId === targetWindowId) onChange();
+    });
+    // Navigation drops the page's picker without a PICKER_DEACTIVATED broadcast.
+    chrome.tabs.onUpdated.addListener((_tabId, { status }, tab) => {
+      if (status === 'complete' && tab.active && tab.windowId === targetWindowId) onChange();
+    });
+  }
 }

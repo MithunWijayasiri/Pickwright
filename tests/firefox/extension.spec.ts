@@ -1,5 +1,5 @@
 import path from 'path';
-import { Builder, By, type WebDriver } from 'selenium-webdriver';
+import { Builder, By, until, type WebDriver } from 'selenium-webdriver';
 import * as firefox from 'selenium-webdriver/firefox';
 import { test, expect } from '../fixtures';
 
@@ -69,8 +69,8 @@ test.describe('Pickwright Firefox extension', () => {
     }
   }
 
-  /** Opens the Pickwright sidebar from the toolbar popup. */
-  async function openSidebarFromToolbar(): Promise<void> {
+  /** Opens the toolbar popup and clicks the matching header button. */
+  async function clickToolbarAction(ariaLabel: string): Promise<void> {
     await inBrowserUi(
       `CustomizableUI.addWidgetToArea(arguments[0], 'nav-bar');
        document.getElementById(arguments[0])
@@ -83,8 +83,13 @@ test.describe('Pickwright Firefox extension', () => {
       .toBeGreaterThan(200);
     await inBrowserUi(
       `${popup}.messageManager.loadFrameScript('data:,' + encodeURIComponent(arguments[0]), false);`,
-      `content.document.querySelector('[aria-label="Open in side panel"]').click()`,
+      `content.document.querySelector(${JSON.stringify(`[aria-label="${ariaLabel}"]`)}).click()`,
     );
+  }
+
+  /** Opens the Pickwright sidebar from the toolbar popup. */
+  async function openSidebarFromToolbar(): Promise<void> {
+    await clickToolbarAction('Open in side panel');
     await expect
       .poll(() => inBrowserUi<boolean>('return Boolean(SidebarController.isOpen)'))
       .toBe(true);
@@ -99,6 +104,11 @@ test.describe('Pickwright Firefox extension', () => {
     expect(
       await inSidebar<boolean>(
         `return Boolean(doc.querySelector('[aria-label="Open in side panel"]'))`,
+      ),
+    ).toBe(false);
+    expect(
+      await inSidebar<boolean>(
+        `return Boolean(doc.querySelector('[aria-label="Open in new window"]'))`,
       ),
     ).toBe(false);
   });
@@ -118,5 +128,42 @@ test.describe('Pickwright Firefox extension', () => {
     await expect
       .poll(() => inSidebar<string>(`return doc.body.innerText`))
       .toContain("getByTestId('submit-btn')");
+  });
+
+  test('new window opens from the toolbar popup, picks an element, and is reused', async () => {
+    const pageHandle = await driver.getWindowHandle();
+    await clickToolbarAction('Open in new window');
+
+    await expect.poll(async () => (await driver.getAllWindowHandles()).length).toBe(2);
+    const handles = await driver.getAllWindowHandles();
+    const panelHandle = handles.find((handle) => handle !== pageHandle)!;
+    await driver.switchTo().window(panelHandle);
+
+    await expect.poll(() => driver.getCurrentUrl()).toContain('popup.html?targetWindow=');
+    await expect
+      .poll(() => driver.executeScript<boolean>(() => document.body.classList.contains('panel')))
+      .toBe(true);
+    expect(await driver.findElements(By.css('[aria-label="Open in side panel"]'))).toHaveLength(0);
+    expect(await driver.findElements(By.css('[aria-label="Open in new window"]'))).toHaveLength(0);
+
+    const pickButton = By.xpath("//button[contains(., 'Pick element')]");
+    await driver.wait(until.elementLocated(pickButton), 5000).click();
+
+    await driver.switchTo().window(pageHandle);
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(1);
+    await driver.findElement(By.id('testid-button')).click();
+
+    await driver.switchTo().window(panelHandle);
+    await expect
+      .poll(() => driver.findElement(By.css('body')).getText())
+      .toContain("getByTestId('submit-btn')");
+
+    // Clicking "Open in new window" again focuses the existing window instead of opening a second.
+    await driver.switchTo().window(pageHandle);
+    await clickToolbarAction('Open in new window');
+    await driver.sleep(500);
+    expect(await driver.getAllWindowHandles()).toHaveLength(2);
   });
 });

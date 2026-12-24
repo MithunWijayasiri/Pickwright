@@ -69,6 +69,13 @@ export const SidePanelIcon = ({ className }: IconProps) => (
   </svg>
 );
 
+export const OpenWindowIcon = ({ className }: IconProps) => (
+  <svg {...base(className)}>
+    <path d="M7 3H4a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 4 13.5h7.5A1.5 1.5 0 0 0 13 12V9" />
+    <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5" />
+  </svg>
+);
+
 export const StackIcon = ({ className }: IconProps) => (
   <svg {...base(className)}>
     <rect x="2.5" y="2.5" width="11" height="8" rx="1.5" />

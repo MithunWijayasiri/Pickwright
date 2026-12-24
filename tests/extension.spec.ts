@@ -356,6 +356,7 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       await page.bringToFront();
       await expect(panel.getByRole('button', { name: 'Settings' })).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Open in side panel' })).toBeHidden();
+      await expect(panel.getByRole('button', { name: 'Open in new window' })).toBeHidden();
 
       // Reloading the page drops its picker; the panel must notice.
       await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
@@ -457,6 +458,48 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     await openBtn.click();
     await closed;
     expect(attempts).toBe(2);
+  });
+
+  test('detached window opens from the popup, picks an element, and reuses the open window', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupUrl = `chrome-extension://${extensionId}/popup.html`;
+    const popupPage = await extensionContext.newPage();
+    await popupPage.goto(popupUrl);
+
+    const panelOpened = extensionContext.waitForEvent('page');
+    const closed = popupPage.waitForEvent('close');
+    await popupPage.getByRole('button', { name: 'Open in new window' }).click();
+    const [panel] = await Promise.all([panelOpened, closed]);
+
+    try {
+      expect(panel.url()).toContain(`${popupUrl}?targetWindow=`);
+      await expect(panel.locator('body')).toHaveClass(/panel/);
+      await expect(panel.getByRole('button', { name: 'Settings' })).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Open in side panel' })).toBeHidden();
+      await expect(panel.getByRole('button', { name: 'Open in new window' })).toBeHidden();
+
+      await page.bringToFront();
+      await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
+      await panel.getByRole('button', { name: 'Stop picking' }).click();
+      const pickButton = panel.getByRole('button', { name: 'Pick element' });
+      await expect(pickButton).toBeVisible();
+      await pickButton.click();
+      await expect(page.locator('#pickwright-highlight')).toBeAttached();
+      await page.locator('#testid-button').click();
+      await expect(panel.locator('.result-code')).toHaveText("getByTestId('submit-btn')");
+
+      // Clicking "Open in new window" again focuses the existing window instead of opening a second.
+      const secondPopup = await extensionContext.newPage();
+      await secondPopup.goto(popupUrl);
+      const secondClosed = secondPopup.waitForEvent('close');
+      await secondPopup.getByRole('button', { name: 'Open in new window' }).click();
+      await secondClosed;
+      expect(extensionContext.pages().filter((p) => p.url().startsWith(popupUrl))).toHaveLength(1);
+    } finally {
+      await panel.close();
+    }
   });
 
   // Hold back picker states in the panel, so the test decides when they arrive.

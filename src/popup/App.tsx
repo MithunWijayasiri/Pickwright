@@ -26,12 +26,21 @@ import {
   CheckIcon,
   HistoryIcon,
   SidePanelIcon,
+  OpenWindowIcon,
   SettingsIcon,
   BackIcon,
   StackIcon,
   ChevronIcon,
 } from './icons';
-import { isPanel, canOpenPanel, getTargetWindowId, openPanel, initPanel } from './panel';
+import {
+  isPanel,
+  canOpenSidePanel,
+  getTargetWindowId,
+  focusTargetWindow,
+  openSidePanel,
+  openWindow,
+  initPanel,
+} from './panel';
 
 type Theme = 'dark' | 'light';
 type View = 'main' | 'settings';
@@ -235,6 +244,7 @@ const App = () => {
     sendCommand(MESSAGE_TYPES.TOGGLE_PICKER, getTargetWindowId()).then((response) => {
       if (response?.active) {
         setPickerActive(true);
+        focusTargetWindow();
         if (!isPanel) window.close();
       }
     });
@@ -248,6 +258,7 @@ const App = () => {
         setActiveSessionId(response.sessionId ?? null);
         // The session's group appears expanded on its first pick.
         setExpandedGroup(response.sessionId ?? null);
+        if (response.active) focusTargetWindow();
         // Don't close popup — show stop button + count
       }
     });
@@ -431,15 +442,27 @@ const App = () => {
             </span>
             <span className="hd-ver">v{chrome.runtime.getManifest().version}</span>
             <div className="hd-actions">
-              {!isPanel && canOpenPanel && (
-                <button
-                  className="hd-btn"
-                  onClick={openPanel}
-                  title="Open in side panel"
-                  aria-label="Open in side panel"
-                >
-                  <SidePanelIcon />
-                </button>
+              {!isPanel && (
+                <>
+                  {canOpenSidePanel && (
+                    <button
+                      className="hd-btn"
+                      onClick={openSidePanel}
+                      title="Open in side panel"
+                      aria-label="Open in side panel"
+                    >
+                      <SidePanelIcon />
+                    </button>
+                  )}
+                  <button
+                    className="hd-btn"
+                    onClick={openWindow}
+                    title="Open in new window"
+                    aria-label="Open in new window"
+                  >
+                    <OpenWindowIcon />
+                  </button>
+                </>
               )}
               <button
                 className="hd-btn"
