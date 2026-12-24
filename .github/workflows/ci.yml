@@ -43,7 +43,7 @@ jobs:
           while IFS= read -r file; do
             case "$file" in
               # No CI job reads these.
-              sites/* | docs/* | notes/* | .claude/* | *.md | LICENSE | codecov.yml) ;;
+              sites/* | docs/* | notes/* | .claude/* | *.md | LICENSE) ;;
               .github/ISSUE_TEMPLATE/* | .github/FUNDING.yml | .github/dependabot.yml) ;;
               .github/workflows/pages.yml | .github/workflows/release.yml) ;;
               # Static checks only.
