@@ -2,7 +2,9 @@ coverage:
   status:
     project:
       default:
-        informational: true
+        target: auto
+        threshold: 1%
+    # Firefox tests produce no coverage, so patch coverage reads too low to block on.
     patch:
       default:
         informational: true

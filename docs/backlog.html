@@ -92,7 +92,7 @@ th{font-weight:600;color:var(--muted);font-size:13.5px}
 .scroll{overflow-x:auto}
 .bar{display:flex;height:26px;border-radius:6px;overflow:hidden;margin-top:12px;font-size:13px;font-weight:600}
 .bar div{display:grid;place-items:center;padding:0 8px;white-space:nowrap}
-.b1{flex:8;background:var(--accent-lo);color:var(--accent)}.b2{flex:16;background:var(--bad-lo);color:var(--bad)}
+.b1{flex:3;background:var(--accent-lo);color:var(--accent)}.b2{flex:13;background:var(--bad-lo);color:var(--bad)}
 @media (max-width:640px){.chain{grid-template-columns:1fr;gap:12px}.fork{display:none}.type{margin-left:0}.item{padding:16px}.later td:nth-child(1),.later th:nth-child(1){display:none}}
 </style>
 </head>
@@ -217,8 +217,8 @@ th{font-weight:600;color:var(--muted);font-size:13.5px}
 </tbody></table></div><details class="plan"><summary>Playwright source files</summary><p>Playwright sources (microsoft/playwright <code>main</code>): <code>packages/injected/src/selectorGenerator.ts</code> (orchestrator, core ported), <code>roleUtils.ts</code> (ARIA roles + accname), <code>selectorUtils.ts</code> (element text, labels), <code>domUtils.ts</code> (visibility, shadow), <code>packages/isomorphic/stringUtils.ts</code> (escaping), <code>locatorUtils.ts</code> (<code>getBy*</code> builders), <code>locatorGenerators.ts</code> (token → per-language syntax).</p></details></section>
 
 <section class="item"><h2>Dev-only npm advisories</h2>
-<div class="bar"><div class="b1">8 fixable</div><div class="b2">16 left after npm audit fix</div></div>
-<p><code>npm audit</code> (2026-12-24): 24 advisories, all dev tree; <code>npm audit --omit=dev</code> reports 0. <code>image-size</code> is no longer flagged.</p><ul class="plain"><li>Next: run <code>npm audit fix</code> → 16 left (3 moderate, 13 high; tried on a lockfile copy).</li><li>Rest comes through <code>html-webpack-plugin</code> and <code>web-ext</code> → <code>addons-linter</code> (<code>css-what</code>, <code>domutils</code>, <code>cheerio</code>). Do not use <code>npm audit fix --force</code>: it installs <code>html-webpack-plugin@2.5.0</code>, a breaking downgrade. Recheck when either package updates.</li></ul></section>
+<div class="bar"><div class="b1">3 moderate</div><div class="b2">13 high</div></div>
+<p><code>npm audit</code> (2026-12-25): 16 advisories (3 moderate, 13 high), all dev tree; <code>npm audit --omit=dev</code> reports 0 and blocks CI when a high one appears.</p><ul class="plain"><li>All come through <code>html-webpack-plugin</code> and <code>web-ext</code> → <code>addons-linter</code> (<code>css-what</code>, <code>domutils</code>, <code>cheerio</code>, <code>parse5</code>) and <code>multimatch</code> (<code>minimatch</code>). Do not use <code>npm audit fix --force</code>: it installs <code>html-webpack-plugin@2.5.0</code>, a breaking downgrade. Recheck when either package updates.</li></ul></section>
 
 <section class="item"><h2>Not doing</h2><ul class="plain"><li><b>Strategy priority setting</b>: users would reorder scores they cannot see, and it undoes "best unique locator wins".</li><li><b>Action copy format</b> (<code>await page….click();</code>): right action depends on the element (<code>click</code>, <code>fill</code>, <code>check</code>), and a pick stores only the tag.</li><li><b><code>multiple</code> mode</b> (A4): popup already lists alternatives.</li><li><b><code>internal:has-text</code> combos</b> (B6): rarely the best locator.</li><li><b><code>forTextExpect</code> mode, ARIA state helpers</b> (<code>getAriaChecked</code> etc.): assertions, not picking.</li><li><b>Python / Java / C# output</b> (<code>locatorGenerators.ts</code>): needs the token model first; only relevant if other languages are ever offered.</li></ul></section>
 </main>

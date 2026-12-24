@@ -28,6 +28,7 @@ jobs:
       check: ${{ steps.filter.outputs.check }}
       chrome: ${{ steps.filter.outputs.chrome }}
       firefox: ${{ steps.filter.outputs.firefox }}
+      site: ${{ steps.filter.outputs.site }}
     steps:
       # HEAD is the PR merge commit; depth 2 includes its first parent, the base branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -39,23 +40,25 @@ jobs:
         run: |
           # --no-renames lists both the old and the new path of a moved file.
           files=$(git diff --name-only --no-renames HEAD^1 HEAD)
-          check=false chrome=false firefox=false
+          check=false chrome=false firefox=false site=false
           while IFS= read -r file; do
             case "$file" in
+              # First: `*` also matches `/`, so `*.md` below would take the site's changelog pages.
+              sites/* | .github/workflows/pages.yml) site=true ;;
               # No CI job reads these.
-              sites/* | docs/* | notes/* | .claude/* | *.md | LICENSE) ;;
+              docs/* | notes/* | .claude/* | .githooks/* | *.md | LICENSE | .gitattributes) ;;
               .github/ISSUE_TEMPLATE/* | .github/FUNDING.yml | .github/dependabot.yml) ;;
-              .github/workflows/pages.yml | .github/workflows/release.yml) ;;
+              .github/workflows/release.yml) ;;
               # Static checks only.
               scripts/* | .oxlintrc.json | .prettierrc) check=true ;;
               # One browser only.
               tests/firefox/*) check=true firefox=true ;;
-              tests/engine/* | tests/extension.spec.ts | tests/panel-scaling.spec.ts) check=true chrome=true ;;
+              tests/engine/* | tests/extension.spec.ts) check=true chrome=true ;;
               # Unlisted paths run everything.
-              *) check=true chrome=true firefox=true ;;
+              *) check=true chrome=true firefox=true site=true ;;
             esac
           done <<< "$files"
-          printf '%s\n' "check=$check" "chrome=$chrome" "firefox=$firefox" | tee -a "$GITHUB_OUTPUT"
+          printf '%s\n' "check=$check" "chrome=$chrome" "firefox=$firefox" "site=$site" | tee -a "$GITHUB_OUTPUT"
 
   check:
     name: Check
@@ -71,6 +74,8 @@ jobs:
       - run: npm ci
       # tsc --noEmit + oxlint + prettier --check + scripts/ unit tests; same command as local `npm run check`.
       - run: npm run check
+      # Shipped dependencies only; a high or critical advisory fails the job.
+      - run: npm audit --omit=dev --audit-level=high
       # Advisory only: dev-only advisories without a compatible fix keep this non-zero. See docs/backlog.md.
       - run: npm audit --audit-level=high
         continue-on-error: true
@@ -121,3 +126,24 @@ jobs:
       # Uses the Firefox preinstalled on the runner; headless when CI is set.
       - name: Run Firefox E2E suite
         run: npm run test:firefox
+
+  site:
+    name: Site
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.site != 'false' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sites
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sites/package-lock.json
+      - run: npm ci
+      # Same base path as the Pages workflow.
+      - run: npm run build
+        env:
+          SITE_BASE: /Pickwright

@@ -203,10 +203,9 @@ Playwright sources (microsoft/playwright `main`): `packages/injected/src/selecto
 
 ## Dev-only npm advisories
 
-`npm audit` (2026-12-24): 24 advisories, all dev tree; `npm audit --omit=dev` reports 0. `image-size` is no longer flagged.
+`npm audit` (2026-12-25): 16 advisories (3 moderate, 13 high), all dev tree; `npm audit --omit=dev` reports 0 and blocks CI when a high one appears.
 
-- Next: run `npm audit fix` → 16 left (3 moderate, 13 high; tried on a lockfile copy).
-- Rest comes through `html-webpack-plugin` and `web-ext` → `addons-linter` (`css-what`, `domutils`, `cheerio`). Do not use `npm audit fix --force`: it installs `html-webpack-plugin@2.5.0`, a breaking downgrade. Recheck when either package updates.
+- All come through `html-webpack-plugin` and `web-ext` → `addons-linter` (`css-what`, `domutils`, `cheerio`, `parse5`) and `multimatch` (`minimatch`). Do not use `npm audit fix --force`: it installs `html-webpack-plugin@2.5.0`, a breaking downgrade. Recheck when either package updates.
 
 ## Not doing
 

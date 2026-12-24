@@ -51,7 +51,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - `src/popup/` — React popup; also runs as the side panel / Firefox sidebar (`panel.ts`)
 - `src/shared/` — messaging, storage, settings
 - `src/locator-engine/` — `generate.ts` builds candidates → `score.ts` picks lowest-scoring unique one. Rules: `.claude/rules/locator-engine.md`
-- `sites/` — separate Astro site, not covered by root `check` or CI. Rules: `.claude/rules/site.md`. Strategy order changed → update `sites/src/data/demo.ts`
+- `sites/` — separate Astro site, not covered by root `check`; CI `Site` job builds it. Rules: `.claude/rules/site.md`. Strategy order changed → update `sites/src/data/demo.ts`
 
 ### Messages (`shared/messaging.ts` = types + helpers)
 
