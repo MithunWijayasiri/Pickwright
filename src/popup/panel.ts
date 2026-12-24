@@ -41,11 +41,16 @@ export async function openPanel(): Promise<void> {
       await chrome.windows.update(panelWindowId, { focused: true });
     } else {
       const { id } = await chrome.windows.getCurrent();
+      // In a Firefox popup, screenX/screenY are the browser window's position.
+      const { mozInnerScreenX = screenX, mozInnerScreenY = screenY } = window as Window & {
+        mozInnerScreenX?: number;
+        mozInnerScreenY?: number;
+      };
       await chrome.windows.create({
         url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
         type: 'popup',
-        left: screenX,
-        top: screenY,
+        left: Math.round(mozInnerScreenX),
+        top: Math.round(mozInnerScreenY),
         width: PANEL_WIDTH,
         height: innerHeight,
       });
