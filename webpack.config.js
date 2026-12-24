@@ -97,6 +97,11 @@ module.exports = {
   ],
   optimization: {
     splitChunks: false,
+    ...(process.env.COVERAGE ? { minimize: false } : {}),
   },
-  devtool: process.env.NODE_ENV === 'production' ? false : 'cheap-module-source-map',
+  devtool: process.env.COVERAGE
+    ? 'source-map'
+    : process.env.NODE_ENV === 'production'
+      ? false
+      : 'cheap-module-source-map',
 };

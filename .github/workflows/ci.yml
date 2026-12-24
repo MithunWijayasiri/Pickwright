@@ -1,13 +1,16 @@
 name: CI
 
-# Run static checks + the Playwright E2E suite on every pull request to master.
+# Run static checks + E2E suites on PRs and pushes to master (keeps Codecov base current).
 on:
+  push:
+    branches: [master]
   pull_request:
     branches: [master]
   workflow_dispatch:
 
+# Only PR runs share a group: every master commit needs its own coverage upload.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 # All jobs only read the repo; no job needs a writable GITHUB_TOKEN.
@@ -46,10 +49,18 @@ jobs:
       - run: npm ci
       # Chromium + system deps; the test fixtures auto-add --headless=new when CI is set.
       - run: npx playwright install --with-deps chromium
-      # Engine unit tests first — seconds, and localises locator regressions.
-      - name: Run engine unit tests
-        run: npm run test:engine
-      - name: Run Chrome E2E suite
+      # Engine unit tests + Chrome E2E in one pass with V8 coverage.
+      - name: Run Chromium tests with coverage
+        run: npm run test:coverage
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov.info
+          disable_search: true
+          fail_ci_if_error: false
+      # The coverage build is unminified; this run tests the bundle that ships.
+      - name: Run Chrome E2E suite on the production build
         run: npm test
 
   e2e-firefox:

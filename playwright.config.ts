@@ -8,7 +8,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   // Single worker avoids database/profile lock errors during chrome profile initialization
   workers: 1,
-  reporter: 'list',
+  reporter: process.env.COVERAGE ? [['list'], ['./tests/coverage.ts']] : 'list',
   use: {
     trace: 'on-first-retry',
   },
