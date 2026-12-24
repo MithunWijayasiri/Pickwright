@@ -17,6 +17,11 @@ updates:
           - minor
           - patch
 
+  - package-ecosystem: npm
+    directory: /sites
+    schedule:
+      interval: weekly
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
