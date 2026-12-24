@@ -8,9 +8,8 @@ import { addCoverage, startWorkerCoverage } from './coverage';
 // server) is launched once and reused across every test in the worker. With
 // workers=1 this means one browser for the whole suite, which keeps the split
 // per-strategy tests fast and sidesteps profile-locking on persistent context.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export const test = base.extend<
-  {},
+  object,
   {
     extensionContext: BrowserContext;
     extensionId: string;
