@@ -97,7 +97,7 @@ module.exports = {
   ],
   optimization: {
     splitChunks: false,
-    minimize: !process.env.COVERAGE,
+    ...(process.env.COVERAGE ? { minimize: false } : {}),
   },
   devtool: process.env.COVERAGE
     ? 'source-map'

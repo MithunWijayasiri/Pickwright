@@ -8,8 +8,9 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# Only PR runs share a group: every master commit needs its own coverage upload.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 # All jobs only read the repo; no job needs a writable GITHUB_TOKEN.
@@ -58,6 +59,9 @@ jobs:
           files: ./coverage/lcov.info
           disable_search: true
           fail_ci_if_error: false
+      # The coverage build is unminified; this run tests the bundle that ships.
+      - name: Run Chrome E2E suite on the production build
+        run: npm test
 
   e2e-firefox:
     name: E2E Firefox

@@ -95,7 +95,7 @@ export const test = base.extend<
         args,
       });
 
-      const pendingCollectors: Array<() => Promise<void>> = [];
+      const collectors = new Map<Page, () => Promise<void>>();
       let stopWorkerCoverage: (() => Promise<void>) | null = null;
 
       if (process.env.COVERAGE) {
@@ -112,7 +112,7 @@ export const test = base.extend<
               const entries = await page.coverage.stopJSCoverage();
               await addCoverage(entries);
             } catch {
-              // Target may already be closing (e.g. popup calling window.close()).
+              // Target may already be closing.
             }
           };
           const origClose = page.close.bind(page);
@@ -120,8 +120,16 @@ export const test = base.extend<
             await collect();
             return origClose(options);
           };
-          pendingCollectors.push(collect);
+          collectors.set(page, collect);
         };
+
+        // A page that closes itself takes its counters with it, so window.close() waits for them.
+        await context.exposeBinding('__collectCoverage', ({ page }) => collectors.get(page)?.());
+        await context.addInitScript(() => {
+          const close = window.close.bind(window);
+          const page = window as unknown as { __collectCoverage: () => Promise<void> };
+          window.close = () => void page.__collectCoverage().finally(close);
+        });
 
         for (const page of context.pages()) trackPage(page);
         context.on('page', trackPage);
@@ -136,7 +144,7 @@ export const test = base.extend<
       await use(context);
 
       if (process.env.COVERAGE) {
-        for (const collect of pendingCollectors) {
+        for (const collect of collectors.values()) {
           await collect();
         }
         if (stopWorkerCoverage) {
