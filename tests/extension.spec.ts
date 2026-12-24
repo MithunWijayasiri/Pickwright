@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import type { FrameLocator, Page } from '@playwright/test';
+import type { BrowserContext, FrameLocator, Page } from '@playwright/test';
 import { MESSAGE_TYPES } from '../src/shared/messaging';
 
 // The fixtures (extensionContext/serverUrl/extensionId) are worker-scoped, so a
@@ -9,13 +9,7 @@ import { MESSAGE_TYPES } from '../src/shared/messaging';
 test.describe('Pickwright Chrome Extension E2E', () => {
   let page: Page;
 
-  test.beforeEach(async ({ extensionContext, serverUrl }) => {
-    page = await extensionContext.newPage();
-    await page.goto(`${serverUrl}/tests/test-page.html`);
-    await page.bringToFront();
-
-    // Toggle the picker by relaying TOGGLE_PICKER from the background worker to
-    // the active tab — this mirrors clicking the extension button.
+  async function toggleActiveTabPicker(extensionContext: BrowserContext): Promise<void> {
     let [background] = extensionContext.serviceWorkers();
     if (!background) {
       background = await extensionContext.waitForEvent('serviceworker');
@@ -25,6 +19,16 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       if (!activeTab?.id) throw new Error('Active tab not found via chrome.tabs.query');
       await chrome.tabs.sendMessage(activeTab.id, { type: toggleType });
     }, MESSAGE_TYPES.TOGGLE_PICKER);
+  }
+
+  test.beforeEach(async ({ extensionContext, serverUrl }) => {
+    page = await extensionContext.newPage();
+    await page.goto(`${serverUrl}/tests/test-page.html`);
+    await page.bringToFront();
+
+    // Toggle the picker by relaying TOGGLE_PICKER from the background worker to
+    // the active tab — this mirrors clicking the extension button.
+    await toggleActiveTabPicker(extensionContext);
 
     await expect(page.locator('#pickwright-highlight')).toBeAttached();
     await expect(page.locator('#pickwright-tooltip')).toBeAttached();
@@ -615,6 +619,136 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       expect(list!.width).toBeCloseTo(420, 0);
     } finally {
       await panel.close();
+    }
+  });
+
+  test('side panel sends its own windowId on first sync and re-syncs on focus', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    await page.locator('#testid-button').click();
+    await expect(page.locator('#pickwright-highlight')).toBeHidden();
+
+    const panel = await extensionContext.newPage();
+    await panel.addInitScript((stateType) => {
+      const ids: Array<number | undefined> = [];
+      (window as unknown as { __syncWindowIds: Array<number | undefined> }).__syncWindowIds = ids;
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime) as (
+        message: { type?: string; windowId?: number },
+        callback?: (response: unknown) => void,
+      ) => void;
+      chrome.runtime.sendMessage = ((
+        message: { type?: string; windowId?: number },
+        callback?: (response: unknown) => void,
+      ) => {
+        if (message?.type === stateType) ids.push(message.windowId);
+        return send(message, callback);
+      }) as typeof chrome.runtime.sendMessage;
+    }, MESSAGE_TYPES.GET_PICKER_STATE);
+
+    await panel.goto(`chrome-extension://${extensionId}/popup.html?panel=1`);
+    try {
+      const pickButton = panel.getByRole('button', { name: 'Pick element' });
+      const stopButton = panel.getByRole('button', { name: 'Stop picking' });
+      await expect(pickButton).toBeVisible();
+
+      // First sync must carry a resolved windowId rather than falling back to currentWindow.
+      const windowIds = await panel.evaluate(
+        () => (window as unknown as { __syncWindowIds: Array<number | undefined> }).__syncWindowIds,
+      );
+      expect(windowIds.length).toBeGreaterThan(0);
+      expect(typeof windowIds[0]).toBe('number');
+
+      // Activate directly on the page (like Alt+Shift+L, which sends no broadcast),
+      // then focus the panel and verify it re-syncs to Stop picking.
+      await page.bringToFront();
+      await toggleActiveTabPicker(extensionContext);
+      await expect(page.locator('#pickwright-highlight')).toBeAttached();
+      await panel.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(stopButton).toBeVisible();
+    } finally {
+      await panel.close();
+    }
+  });
+
+  test('double Escape in side panel stops picking without re-activating it', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const panel = await extensionContext.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/popup.html?panel=1`);
+
+    try {
+      await page.bringToFront();
+      await expect(panel.getByRole('button', { name: 'Stop picking' })).toBeVisible();
+
+      // Dispatch two Escapes synchronously before PICKER_DEACTIVATED arrives.
+      await panel.evaluate(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      });
+
+      await expect(panel.getByRole('button', { name: 'Pick element' })).toBeVisible();
+      await expect(page.locator('#pickwright-highlight')).toBeHidden();
+    } finally {
+      await panel.close();
+    }
+  });
+
+  test('side panel ignores PICKER_DEACTIVATED from another window', async ({
+    extensionContext,
+    extensionId,
+    serverUrl,
+  }) => {
+    const panel = await extensionContext.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/popup.html?panel=1`);
+
+    try {
+      await page.bringToFront();
+      const stopButton = panel.getByRole('button', { name: 'Stop picking' });
+      await expect(stopButton).toBeVisible();
+
+      // Open a second browser window, activate picking there, and pick an element so it
+      // broadcasts PICKER_DEACTIVATED with a different sender.tab.windowId.
+      const otherPagePromise = extensionContext.waitForEvent('page');
+      await panel.evaluate(
+        (url) => chrome.windows.create({ url }),
+        `${serverUrl}/tests/test-page.html`,
+      );
+      const otherPage = await otherPagePromise;
+      try {
+        await otherPage.waitForLoadState('load');
+        await otherPage.bringToFront();
+        await toggleActiveTabPicker(extensionContext);
+        await expect(otherPage.locator('#pickwright-highlight')).toBeAttached();
+        await otherPage.locator('#testid-button').click();
+        await expect(otherPage.locator('#pickwright-highlight')).toBeHidden();
+
+        // Window A's panel must remain in the picking state.
+        await expect(stopButton).toBeVisible();
+      } finally {
+        await otherPage.close();
+      }
+    } finally {
+      await panel.close();
+    }
+  });
+
+  test('Open in new window button is hidden when chrome.windows is unavailable', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    await popupPage.addInitScript(() => {
+      Object.defineProperty(chrome, 'windows', { value: undefined, configurable: true });
+    });
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+
+    try {
+      await expect(popupPage.getByRole('button', { name: 'Settings' })).toBeVisible();
+      await expect(popupPage.getByRole('button', { name: 'Open in new window' })).toBeHidden();
+    } finally {
+      await popupPage.close();
     }
   });
 

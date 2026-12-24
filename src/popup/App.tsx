@@ -197,8 +197,11 @@ const App = () => {
     chrome.commands.getAll((commands) => {
       setShortcut(commands.find((c) => c.name === 'toggle-picker')?.shortcut ?? '');
     });
-    syncPickerState();
-    if (isPanel) initPanel(syncPickerState);
+    if (isPanel) {
+      void initPanel(syncPickerState).then(syncPickerState);
+    } else {
+      syncPickerState();
+    }
     // Restore history and the most-recent pick as the result card (the popup is
     // usually closed when the pick happens, so this rebuilds the result state).
     getHistory().then((h) => {
@@ -213,8 +216,16 @@ const App = () => {
       }
     });
 
-    const listener = (message: Message) => {
+    const listener = (message: Message, sender: chrome.runtime.MessageSender) => {
       if (message.type === MESSAGE_TYPES.PICKER_DEACTIVATED) {
+        const targetWindowId = getTargetWindowId();
+        if (
+          isPanel &&
+          sender.tab?.windowId !== undefined &&
+          sender.tab.windowId !== targetWindowId
+        ) {
+          return;
+        }
         // A sync still in flight may carry the state from before the deactivation.
         latestSyncId.current++;
         setPickerActive(false);
@@ -285,12 +296,11 @@ const App = () => {
     if (!isPanel || !pickerActive) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (multiPickerActive) void stopMultiPick();
-      else togglePicker();
+      void stopMultiPick();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pickerActive, multiPickerActive]);
+  }, [pickerActive]);
 
   const activePickCount =
     history.find((e): e is GroupEntry => isGroupEntry(e) && e.sessionId === activeSessionId)?.picks
@@ -454,14 +464,16 @@ const App = () => {
                       <SidePanelIcon />
                     </button>
                   )}
-                  <button
-                    className="hd-btn"
-                    onClick={openWindow}
-                    title="Open in new window"
-                    aria-label="Open in new window"
-                  >
-                    <OpenWindowIcon />
-                  </button>
+                  {chrome.windows && (
+                    <button
+                      className="hd-btn"
+                      onClick={openWindow}
+                      title="Open in new window"
+                      aria-label="Open in new window"
+                    >
+                      <OpenWindowIcon />
+                    </button>
+                  )}
                 </>
               )}
               <button

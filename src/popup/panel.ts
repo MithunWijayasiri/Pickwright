@@ -103,13 +103,14 @@ export async function initPanel(onChange: () => void): Promise<void> {
     chrome.tabs.onUpdated.addListener((_tabId, { status }, tab) => {
       if (status === 'complete' && tab.active && tab.windowId === ownWindowId) onChange();
     });
+    window.addEventListener('focus', onChange);
     return;
   }
   if (isDetachedWindow) {
     await chrome.storage.session.set({ [PANEL_WINDOW_KEY]: ownId });
     chrome.windows.onFocusChanged.addListener((windowId) => {
-      if (windowId === chrome.windows.WINDOW_ID_NONE || windowId === ownId) return;
-      targetWindowId = windowId;
+      if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+      if (windowId !== ownId) targetWindowId = windowId;
       onChange();
     });
     chrome.tabs.onActivated.addListener(({ windowId }) => {
