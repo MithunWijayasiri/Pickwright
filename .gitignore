@@ -9,6 +9,8 @@ test-results/
 playwright-report/
 .chrome-profile-test-*
 
+# Local-only references
+notes/
 
 # Astro generated types
 .astro/

@@ -1,6 +1,6 @@
 # Backlog
 
-Single place for unstarted work. Completed items live in git history, not here. Visual version: `notes/backlog.html`; update both together.
+Single place for unstarted work. Completed items live in git history, not here. Visual version: `docs/backlog.html`; update both together.
 
 Size: S = one area, no engine change. M = engine or several areas + tests. L = multi-step, own plan.
 
@@ -45,7 +45,7 @@ Causes:
 1. **Regression net** (`tests/engine/locator.spec.ts`): in `run()`, resolve the emitted string with Playwright on the same page and assert it matches only the picked element. Covers what the `resolve-to-one invariant` block checks for two cases today. One current case fails it: `visibility:hidden skips direct text…` (0 matches). Fix that expectation, add the table above as cases.
 2. **Names** (`getAccessibleName`, `findAssociatedLabel`): order `aria-labelledby` → `aria-label` → label → content → title. Normalize whitespace, skip hidden label parts, exclude the labelled control's own content. Add spaces around block children for names only: `getByText` matches unspaced text.
 3. **Counting**: count name, text and attribute values as case-insensitive substrings. Drop `visibleOnly` for text and attributes. `getByText` also matches `input[type=submit|button]` by value.
-4. **`exact: true`**: value ambiguous as substring but unique exactly → emit `{ name: 'Save', exact: true }` / `getByText('Draft', { exact: true })`. Never on a name cut at 60 chars. `CALL_RE` in `shared/page-object.ts` must accept the new option.
+4. **`exact: true`**: value ambiguous as substring but unique exactly → emit `{ name: 'Save', exact: true }` / `getByText('Draft', { exact: true })`. Never on a name cut at 60 chars. `CALL_RE` in `src/shared/page-object.ts` must accept the new option.
 5. **Escaping**: `esc()` handles line breaks.
 6. Update `.claude/rules/locator-engine.md` (Uniqueness section).
 
@@ -105,7 +105,7 @@ readonly saveButton = this.page.getByRole('button', { name: 'Save' });
 Property names already exist (`locatorNames`), so this also covers exporting a multi-pick as a page object.
 
 1. `settings.ts`: `copyFormat`. `App.tsx`: `Segmented` row.
-2. `shared/page-object.ts`: one formatter replaces `toLocatorList`. Keep one line per pick: popup counts lines for its "Copied N locators" notice.
+2. `src/shared/page-object.ts`: one formatter replaces `toLocatorList`. Keep one line per pick: popup counts lines for its "Copied N locators" notice.
 3. Use it at every copy point: `picker.ts` (single pick, `sessionCopyText`) and `App.tsx` (result, alternatives, row, group). Result card stores separate fields without `textSnippet`, which names need → store the whole pick.
 4. Tests: extend the multi-pick clipboard E2E; Firefox clipboard case.
 

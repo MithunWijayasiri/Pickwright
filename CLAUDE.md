@@ -41,7 +41,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - E2E popup opened via `newPage()` becomes the active tab → `page.bringToFront()` on the content tab before sending a command, or the relay hits the wrong tab.
 - Playwright cannot load extensions in Firefox → `tests/firefox/` drives it with Selenium. Toolbar popup is not a WebDriver window: reach it through the browser UI context (`inBrowserUi`).
 - Firefox toolbar popup: `screenX`/`screenY` = browser window position; `mozInnerScreenX`/`mozInnerScreenY` = popup position.
-- Release: `notes/release.md`. Open work: `notes/backlog.md`.
+- Release: `docs/release.md`. Open work: `docs/backlog.md`. `notes/` is local-only (gitignored) → never reference it from tracked files.
 
 ## Architecture
 
