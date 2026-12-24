@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pickwright backlog</title>
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--text:#191b19;--muted:#5d635e;--line:#dfe3de;--accent:#00823d;--accent-lo:#e2f4e9;--bad:#b93325;--bad-lo:#fbe9e6;--warn:#9a5b00;--code:#eef0ed;--mono:Consolas,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0f0e;--card:#171918;--text:#eff1ee;--muted:#9da49e;--line:#2b2f2c;--accent:#00d062;--accent-lo:#0d2a1a;--bad:#ff7b6b;--bad-lo:#321613;--warn:#ffa657;--code:#0f1110}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--text);font:15.5px/1.55 system-ui,"Segoe UI",sans-serif}
+main{max-width:960px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:21px;line-height:1.25;margin:0;letter-spacing:-.01em}
+h3{font-size:15.5px;margin:20px 0 6px}
+p{margin:8px 0;max-width:70ch}
+.muted{color:var(--muted)}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button,input{font:inherit;color:inherit}
+/* map */
+.map{display:grid;gap:14px;margin:28px 0 12px}
+.lane{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.lane>p{margin:0 0 12px}
+.chain{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);align-items:center}
+.fork{align-self:stretch;width:100%;height:100%}
+.fork path{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
+.stack{display:grid;gap:12px}
+.free{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.node{display:block;border:1px solid var(--line);border-radius:8px;padding:12px 14px;text-decoration:none;color:inherit;background:var(--bg)}
+.node:hover{border-color:var(--accent)}
+.node.first{border:2px solid var(--accent);background:var(--accent-lo)}
+.node b{display:block;margin-bottom:6px;line-height:1.35}
+.size{display:inline-flex;align-items:center;gap:3px;font-size:13px;color:var(--muted);white-space:nowrap}
+.size i{width:14px;height:6px;border-radius:2px;background:var(--accent)}
+.size i.off{background:var(--line)}
+.size span{margin-left:5px}
+/* items */
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px;margin-top:20px;scroll-margin-top:16px}
+.ih{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}
+.num{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent-lo);color:var(--accent);font-weight:700}
+.type{font-size:13px;color:var(--muted);margin-left:auto}
+.plan{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600}
+.steps,.plain{padding-left:1.4em;margin:10px 0 0}
+.steps li,.plain li{margin:7px 0;padding-left:4px;max-width:78ch}
+.vis{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.out{display:block;padding:10px 12px;font-size:13.5px;background:var(--code);border:1px solid var(--line);border-radius:6px;white-space:pre-wrap}
+.ok{color:var(--accent)}.no{color:var(--bad)}.wn{color:var(--warn)}
+/* cases */
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;color:var(--muted);margin-top:14px}
+.legend span::before{content:"";display:inline-block;width:16px;height:11px;border-radius:3px;margin-right:6px;border:2px solid var(--accent)}
+.legend .l2::before{border-color:var(--bad)}.legend .l3::before{border:2px dashed var(--bad)}
+.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px;margin-top:10px}
+.cases.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.case{display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.mini{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:84px;padding:14px;flex:1}
+.el{padding:5px 11px;border:1px solid var(--line);border-radius:5px;background:var(--card);font-size:14px;line-height:1.35}
+.el.p{outline:2px solid var(--accent);outline-offset:1px}
+.el.x{outline:2px solid var(--bad);outline-offset:1px}
+.el.h{outline:2px dashed var(--bad);opacity:.65}
+.el.in{color:var(--muted);min-width:100px}
+.wrote{border-radius:0;padding:8px 14px;border-top:1px solid var(--line);font-size:12.5px}
+.verdict{margin:0;padding:9px 14px;font-size:14px;border-top:1px solid var(--line)}
+.verdict.no{background:var(--bad-lo)}
+/* mocks */
+.popup{max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.popup details{margin-top:12px}.popup ul{list-style:none;padding:0;margin:8px 0 0}.popup li{margin:5px 0;font-size:14px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--card)}
+.seg button,.btn{border:0;background:none;padding:7px 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent-lo);color:var(--accent);font-weight:600}
+.btn{border:1px solid var(--line);border-radius:7px;background:var(--card)}
+.btn:hover{border-color:var(--accent)}
+.field{width:100%;max-width:280px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-family:var(--mono);font-size:14px}
+label{display:block;font-weight:600;margin-bottom:5px;font-size:14px}
+.nest{padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--card);font-family:var(--mono);font-size:13px}
+.nest .nest{margin-top:8px}
+.nest.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-lo)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13.5px}
+.people td{padding:7px 10px}
+.people .hit-old button{outline:2px solid var(--bad);outline-offset:1px}
+.people .hit-new button{outline:2px solid var(--accent);outline-offset:1px}
+.people .hit-old.hit-new button{outline:2px solid var(--accent);box-shadow:0 0 0 5px var(--bad)}
+.people button{border:1px solid var(--line);background:var(--card);border-radius:5px;padding:3px 12px}
+.scroll{overflow-x:auto}
+.bar{display:flex;height:26px;border-radius:6px;overflow:hidden;margin-top:12px;font-size:13px;font-weight:600}
+.bar div{display:grid;place-items:center;padding:0 8px;white-space:nowrap}
+.b1{flex:8;background:var(--accent-lo);color:var(--accent)}.b2{flex:16;background:var(--bad-lo);color:var(--bad)}
+@media (max-width:640px){.chain{grid-template-columns:1fr;gap:12px}.fork{display:none}.type{margin-left:0}.item{padding:16px}.later td:nth-child(1),.later th:nth-child(1){display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Pickwright backlog</h1>
+<p class="muted">Visual version of <code>docs/backlog.md</code>. Update both together. Unstarted work only; finished items live in git history. The small demos below are clickable.</p>
+<p class="muted">Small: one area, no engine change. Medium: engine or several areas, plus tests. Large: several steps with its own plan.</p>
+
+<nav class="map" aria-label="Items">
+  <div class="lane">
+    <p><b>Do in this order.</b> <span class="muted">Items 3 and 7 use the matching and naming code that item 1 fixes.</span></p>
+    <div class="chain">
+      <a class="node first" href="#i1"><b>1. Locators that fail in Playwright</b><span class="size" title="Size M"><i></i><i></i><i class="off"></i><span>Medium</span></span></a>
+      <svg class="fork" viewBox="0 0 48 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50H24M24 25V75M24 25H48M24 75H48"/></svg>
+      <div class="stack">
+        <a class="node" href="#i3"><b>3. Custom test ID attribute</b><span class="size" title="Size M"><i></i><i></i><i class="off"></i><span>Medium</span></span></a>
+        <a class="node" href="#i7"><b>7. Parent and child chaining (A1)</b><span class="size" title="Size L"><i></i><i></i><i></i><span>Large</span></span></a>
+      </div>
+    </div>
+  </div>
+  <div class="lane">
+    <p><b>Any time.</b> <span class="muted">These do not depend on other items.</span></p>
+    <div class="free">
+      <a class="node" href="#i2"><b>2. Why this locator?</b><span class="size" title="Size S"><i></i><i class="off"></i><i class="off"></i><span>Small</span></span></a>
+      <a class="node" href="#i4"><b>4. Copy format</b><span class="size" title="Size S"><i></i><i class="off"></i><i class="off"></i><span>Small</span></span></a>
+      <a class="node" href="#i5"><b>5. Arrow keys select parent or child</b><span class="size" title="Size S"><i></i><i class="off"></i><i class="off"></i><span>Small</span></span></a>
+      <a class="node" href="#i6"><b>6. Prefilled wrong-locator report</b><span class="size" title="Size S"><i></i><i class="off"></i><i class="off"></i><span>Small</span></span></a>
+    </div>
+  </div>
+</nav>
+
+<section class="item" id="i1">
+<header class="ih"><span class="num">1</span><h2>Locators that fail in Playwright</h2><span class="type">Bug</span><span class="size" title="Size M"><i></i><i></i><i class="off"></i><span>Medium</span></span></header>
+<p>Pickwright counts matches differently from Playwright. A locator it marks as unique can match two elements, or none. Found by running engine output through Playwright 1.65.</p>
+<div class="legend"><span>Picked element</span><span class="l2">Also matched</span><span class="l3">Also matched, but hidden on the page</span></div>
+<h3>Matches two elements</h3>
+<div class="cases wide">
+<div class="case"><div class="mini"><span class="el p">Save</span><span class="el x">Save as</span></div><code class="wrote">getByRole('button', { name: 'Save' })</code><p class="verdict no">2 matches. Playwright looks for names containing "save".</p></div>
+<div class="case"><div class="mini"><span class="el p">Draft</span><span class="el x">Draft saved</span></div><code class="wrote">getByText('Draft')</code><p class="verdict no">2 matches. Text works the same way, and ignores case.</p></div>
+<div class="case"><div class="mini"><span class="el p">Draft</span><span class="el h">Draft</span></div><code class="wrote">getByText('Draft')</code><p class="verdict no">2 matches. Only getByRole skips hidden elements.</p></div>
+<div class="case"><div class="mini"><span class="el in p">Name</span><span class="el in x">Last name</span></div><code class="wrote">getByPlaceholder('Name')</code><p class="verdict no">2 matches. Titles behave the same.</p></div>
+</div>
+<h3>Matches nothing, or does not run</h3>
+<div class="cases">
+<div class="case"><div class="mini"><span class="el p">John<br>Smith</span></div><code class="wrote">{ name: 'JohnSmith' }</code><p class="verdict no">Playwright reads "John Smith".</p></div>
+<div class="case"><div class="mini"><span class="el p">John &nbsp;|&nbsp; Edit</span></div><code class="wrote">getByRole('row', { name: 'JohnEdit' })</code><p class="verdict no">Playwright reads "John Edit".</p></div>
+<div class="case"><div class="mini"><span class="el p">Save</span><span class="muted">tooltip: Tip</span></div><code class="wrote">{ name: 'Tip' }</code><p class="verdict no">Playwright reads "Save". The title only counts when there is no text.</p></div>
+<div class="case"><div class="mini"><span>Email <span class="no">*</span></span><span class="el in p">&nbsp;</span></div><code class="wrote">{ name: 'Email *' }</code><p class="verdict no">Playwright reads "Email". The star is hidden from it.</p></div>
+<div class="case"><div class="mini"><span>Country</span><span class="el p">US &#9662;</span></div><code class="wrote">{ name: 'Country USUK' }</code><p class="verdict no">The dropdown options end up in the name.</p></div>
+<div class="case"><div class="mini"><span>First<br>name</span><span class="el in p">&nbsp;</span></div><code class="wrote">{ name: 'First&#8629;name' }</code><p class="verdict no">Syntax error. The line break is copied into the string.</p></div>
+</div>
+<details class="plan"><summary>Causes</summary><ul class="plain"><li>Playwright <code>name</code> / text / placeholder / alt / title default to case-insensitive substring; engine counts full values exactly.</li><li>Only <code>getByRole</code> ignores hidden elements; engine skips them for text and attribute substrings too.</li><li>Name order: <code>title</code> beats content, and <code>aria-label</code> beats <code>aria-labelledby</code>. Playwright does the reverse in both cases.</li><li><code>getAccessibleText</code> joins block children without a space. Label text is raw <code>textContent</code>: hidden parts, line breaks and the control's own options included.</li></ul></details>
+<details class="plan"><summary>Plan, 6 steps</summary><ol class="steps"><li><b>Regression net</b> (<code>tests/engine/locator.spec.ts</code>): in <code>run()</code>, resolve the emitted string with Playwright on the same page and assert it matches only the picked element. Covers what the <code>resolve-to-one invariant</code> block checks for two cases today. One current case fails it: <code>visibility:hidden skips direct text…</code> (0 matches). Fix that expectation, add the table above as cases.</li><li><b>Names</b> (<code>getAccessibleName</code>, <code>findAssociatedLabel</code>): order <code>aria-labelledby</code> → <code>aria-label</code> → label → content → title. Normalize whitespace, skip hidden label parts, exclude the labelled control's own content. Add spaces around block children for names only: <code>getByText</code> matches unspaced text.</li><li><b>Counting</b>: count name, text and attribute values as case-insensitive substrings. Drop <code>visibleOnly</code> for text and attributes. <code>getByText</code> also matches <code>input[type=submit|button]</code> by value.</li><li><b><code>exact: true</code></b>: value ambiguous as substring but unique exactly → emit <code>{ name: 'Save', exact: true }</code> / <code>getByText('Draft', { exact: true })</code>. Never on a name cut at 60 chars. <code>CALL_RE</code> in <code>src/shared/page-object.ts</code> must accept the new option.</li><li><b>Escaping</b>: <code>esc()</code> handles line breaks.</li><li>Update <code>.claude/rules/locator-engine.md</code> (Uniqueness section).</li></ol></details>
+</section>
+
+<section class="item" id="i2">
+<header class="ih"><span class="num">2</span><h2>Why this locator?</h2><span class="type">Popup</span><span class="size" title="Size S"><i></i><i class="off"></i><i class="off"></i><span>Small</span></span></header>
+<p>A list under the result that explains the choice and warns about fragile picks. It replaces the badge tooltip. The data already reaches the popup.</p>
+<div class="vis"><div class="popup"><code class="out">locator('div &gt; button:nth-of-type(7)')</code>
+<details open><summary>Why this locator?</summary><ul><li><span class="ok">&#10003;</span> Unique on the page</li><li><span class="ok">&#10003;</span> Short and readable</li><li><span class="wn">&#9888;</span> Uses nth-of-type (breaks if order changes)</li></ul></details></div></div>
+<details class="plan"><summary>Plan, 4 steps</summary><ol class="steps"><li><code>explain.ts</code> gaps: no reason for <code>getByAltText</code> / <code>getByTitle</code>; role <code>.nth()</code> gets no fragile warning (<code>css-nth</code> covers <code>locator</code> only).</li><li><code>App.tsx</code> + <code>popup.css</code>: toggle, closed by default, hidden when <code>reasons</code> is empty (old history entries).</li><li>Warning codes: <code>not-unique</code>, <code>role-without-name</code>, <code>text-fragile</code>, <code>css-nth</code>, <code>css-class</code>, <code>long-length</code> + the new <code>.nth()</code> one. Everything else is a check.</li><li>Tests: engine case for <code>.nth()</code> reason; E2E toggle in Chrome and Firefox, including panel auto-fit after expanding.</li></ol></details>
+</section>
+
+<section class="item" id="i3">
+<header class="ih"><span class="num">3</span><h2>Custom test ID attribute</h2><span class="type">Setting and engine, closes #49</span><span class="size" title="Size M"><i></i><i></i><i class="off"></i><span>Medium</span></span></header>
+<p>Users type the attribute their team uses, matching <code>testIdAttribute</code> in the Playwright config. Today only <code>data-testid</code>, <code>data-test-id</code> and <code>data-cy</code> are read; with <code>data-qa</code> the element falls through to role, text or <code>.nth()</code>.</p>
+<div class="vis two"><div><label for="attr">Test ID attribute</label><input class="field" id="attr" value="data-qa" spellcheck="false" autocomplete="off"><p class="muted">Try <code>data-testid</code>, or a list: <code>data-testid,data-qa</code></p></div>
+<div><p style="margin-top:0"><code>&lt;button data-qa="submit"&gt;Submit&lt;/button&gt;</code></p><code class="out" id="attr-out" aria-live="polite"></code></div></div>
+<details class="plan"><summary>Plan, 6 steps</summary><ol class="steps"><li><code>settings.ts</code>: <code>testIdAttribute</code>, default <code>data-testid</code>. Accept a comma-separated list, as Playwright does; reject invalid attribute names.</li><li><code>picker.ts</code>: read it with <code>copyOnPick</code> on activation, pass to <code>getLocator</code>.</li><li><code>generate.ts</code>: replace hardcoded <code>data-testid</code> in the candidate block, <code>buildBaseCssSelector</code>, <code>findStableDescendantSelector</code> and <code>findChainedTestId</code>. Several attributes → count matches across all of them.</li><li>Attribute not configured (incl. <code>data-testid</code> once replaced) → <code>locator(css)</code>, because <code>getByTestId</code> would not find it.</li><li><code>explain.ts</code> message names <code>data-testid</code> → make generic. <code>App.tsx</code>: text row in Settings.</li><li>Tests: engine cases for custom, list and replaced default; E2E for the setting in Chrome and Firefox.</li></ol><p>Closes #49. Its main case already works (two <code>Comment</code> buttons with different <code>data-testid</code> → <code>getByTestId</code>); it still needs a regression case, plus one inside an iframe.</p></details>
+</section>
+
+<section class="item" id="i4">
+<header class="ih"><span class="num">4</span><h2>Copy format</h2><span class="type">Setting</span><span class="size" title="Size S"><i></i><i class="off"></i><i class="off"></i><span>Small</span></span></header>
+<p>Choose what lands on the clipboard. History and the popup keep showing the plain locator. The page object format also covers exporting a multi-pick.</p>
+<div class="vis"><div class="seg" id="fmt" role="group" aria-label="Copy format"><button data-f="0">Locator</button><button data-f="1">Page</button><button data-f="2">Page object</button></div>
+<code class="out" id="fmt-out" style="margin-top:12px" aria-live="polite"></code></div>
+<details class="plan"><summary>Plan, 4 steps</summary><ol class="steps"><li><code>settings.ts</code>: <code>copyFormat</code>. <code>App.tsx</code>: <code>Segmented</code> row.</li><li><code>src/shared/page-object.ts</code>: one formatter replaces <code>toLocatorList</code>. Keep one line per pick: popup counts lines for its "Copied N locators" notice.</li><li>Use it at every copy point: <code>picker.ts</code> (single pick, <code>sessionCopyText</code>) and <code>App.tsx</code> (result, alternatives, row, group). Result card stores separate fields without <code>textSnippet</code>, which names need → store the whole pick.</li><li>Tests: extend the multi-pick clipboard E2E; Firefox clipboard case.</li></ol></details>
+</section>
+
+<section class="item" id="i5">
+<header class="ih"><span class="num">5</span><h2>Arrow keys select parent or child</h2><span class="type">Picker</span><span class="size" title="Size S"><i></i><i class="off"></i><i class="off"></i><span>Small</span></span></header>
+<p>A row or card fully covered by its children cannot be picked today, and hovering an icon always jumps to its button (<code>retargetToInteractive</code>). While hovering, <code>ArrowUp</code> selects the parent and <code>ArrowDown</code> goes back.</p>
+<div class="vis"><div class="nest" data-n="2">&lt;tr&gt; John Smith<div class="nest" data-n="1">&lt;td&gt;<div class="nest" data-n="0">&lt;button&gt; Edit</div></div></div>
+<div class="row"><button class="btn" id="up">&#8593; Parent</button><button class="btn" id="down">&#8595; Child</button><span class="muted" id="nest-out" aria-live="polite"></span></div></div>
+<details class="plan"><summary>Plan, 5 steps</summary><ol class="steps"><li><code>picker.ts</code>: move highlight code out of <code>onMouseMove</code> so keys can reuse it.</li><li><code>onKeyDown</code>: walk <code>parentElement</code>, then shadow host; stop at <code>&lt;html&gt;</code>. Suppress the key so the page does not scroll.</li><li><code>onClick</code> picks the selected element instead of calling <code>resolveAt</code>. Reset only when the mouse reaches a different element, or small movements lose the selection.</li><li>Mention keys in the pick-mode banner.</li><li>Tests: E2E in Chrome and Firefox, including inside an iframe.</li></ol></details>
+</section>
+
+<section class="item" id="i6">
+<header class="ih"><span class="num">6</span><h2>Prefilled wrong-locator report</h2><span class="type">Popup</span><span class="size" title="Size S"><i></i><i class="off"></i><i class="off"></i><span>Small</span></span></header>
+<p>A "Wrong locator?" link on the result opens the GitHub issue form with two fields already filled in.</p>
+<div class="vis two"><div class="popup"><code class="out">locator('.card &gt; button')</code><p style="margin-bottom:0"><u class="ok">Wrong locator?</u></p></div>
+<div><label>What Pickwright gave</label><code class="out">locator('.card &gt; button')</code><label style="margin-top:12px">Pickwright version</label><code class="out">1.2.0</code></div></div>
+<details class="plan"><summary>Details</summary><p>"Wrong locator?" link on the result card opens the issue form with locator and version filled in: <code>issues/new?template=1-wrong-locator.yml&amp;generated=…&amp;version=…</code> (both field ids exist in the form).</p><p>Locator can contain page text and reaches GitHub on click → open only on click, and add a line to <code>docs/PRIVACY.md</code>. Test: E2E on the link's URL.</p></details>
+</section>
+
+<section class="item" id="i7">
+<header class="ih"><span class="num">7</span><h2>Parent and child chaining (A1)</h2><span class="type">Engine</span><span class="size" title="Size L"><i></i><i></i><i></i><span>Large</span></span></header>
+<p>Common in Angular apps with tables, <code>mat-list</code> or repeated cards: every row has the same "Edit" button. Today the locator depends on position. After this change it names the row, so it survives reordering. This is the largest quality gap after item 1.</p>
+<div class="vis"><p style="margin-top:0">You picked <b>Edit</b> in the John Smith row. Reorder the table and see where each locator points.</p>
+<div class="scroll"><table class="people"><tbody id="people"></tbody></table></div>
+<div class="row"><button class="btn" id="shuffle">Reorder rows</button><span id="chain-out" aria-live="polite"></span></div>
+<div class="two" style="margin-top:14px"><div><p class="no" style="margin-top:0">Today (red)</p><code class="out">getByRole('button').nth(2)</code></div><div><p class="ok" style="margin-top:0">After (green)</p><code class="out">getByRole('row', { name: 'John Smith' }).getByRole('button', { name: 'Edit' })</code></div></div>
+<p class="muted">From row 7 on, today's locator becomes <code>locator('tr:nth-child(7) &gt; td:nth-child(2) &gt; button')</code>.</p></div>
+<details class="plan"><summary>Plan, 7 steps</summary><ol class="steps"><li><b>Scoped counters</b> (<code>generate.ts</code>): pass a search root to the counters instead of hardcoded <code>rootOf(el)</code>. <code>probe.ts</code> already accepts an <code>Element</code> root. Pure refactor.</li><li><b>Anchor discovery</b>: walk ancestors (bound: 3 levels or first hit). Qualifies if it has a unique candidate from test ID → stable id → role+name → <code>formcontrolname</code>. Reuse <code>generateCandidates</code> with text disabled (Playwright's <code>allowText=false</code> for parents); cache per ancestor.</li><li><b>Short row names</b>: a row's name is all its cells joined, so <code>{ name: 'John Smith' }</code> needs a single cell's text tried as a substring name. Needs correct names and counting from item 1.</li><li><b>Chain assembly</b>: for each (anchor, child) pair where the child is unique within the anchor, emit a candidate with <code>value = anchorValue + '.' + childValue</code>, combined score, <code>cssEquivalent: null</code>. Build chains only when no unique non-CSS single candidate exists, same trigger as <code>.nth()</code>.</li><li><b>Child <code>.nth()</code> inside anchor</b>: child not unique even within the anchor → allow <code>anchor.getByRole('button').nth(i)</code> with an in-anchor index.</li><li><b>Absorb <code>findChainedTestId</code></b>: testId→testId becomes a special case of 2+4; delete the function.</li><li><code>LocatorCandidate.strategy</code> stays the <em>child's</em> strategy (<code>findChainedTestId</code> precedent). <code>hasRoleName</code> checks <code>value.includes('name:')</code>, so an anchor's name would count as the child's → check the child part only.</li></ol><p>Step 1 is a safe standalone refactor; 2–7 land together.</p></details>
+<details class="plan"><summary>How Playwright does it</summary><ul class="plain"><li>Best candidate matches &gt;1 element → iterate ancestors; compute each ancestor's own best selector, combine <code>ancestor &gt;&gt; candidate</code>, verify the pair is unique, keep the minimum combined score.</li><li>Combined score = sum of token scores, so chains lose to any unique single candidate and beat <code>cssFallback</code>.</li><li>Per-element candidate caches (<code>cacheAllowText</code> / <code>cacheDisallowText</code>): ancestors get revisited constantly during recursion.</li><li>Bounded recursion; <code>nth</code> index ≤ 5.</li></ul></details>
+<details class="plan"><summary>Rules to keep</summary><ul class="plain"><li>Chain <code>unique</code> = real DOM check: anchor unique in its root AND child unique <b>within the anchor's subtree</b>. Scoped counting, not document-wide.</li><li>Chain score = anchor + child + <code>SCORE.chainPenalty</code> (new constant). Keeps unique single &lt; chain &lt; <code>.nth()</code> / <code>:nth-child</code> CSS.</li><li><code>score.ts</code> stays dumb: chains are just candidates with scores.</li><li><code>frameLocator</code> prefix applied once, on the anchor only.</li><li>Same shadow root only (cross-shadow chaining = D3).</li></ul></details>
+<details class="plan"><summary>Tests and risks</summary><ul class="plain"><li>Engine: repeated identical row-action buttons; anchor via <code>data-testid</code> container; unique single candidates unchanged (chains only fire when nothing single is unique).</li><li>E2E: add a table with repeated row actions to <code>tests/test-page.html</code>.</li><li><b>Perf</b>: <code>onMouseMove</code> calls <code>getLocator</code> for every newly hovered element. Already about 9 ms on 1.2k elements, 40 ms on 6k, 140 ms on 18k (headless Chromium, repeated table buttons). Run chain search only in <code>onClick</code>, or cache per hovered element; hard-bound ancestor count.</li><li><b>Uniqueness mismatch</b>: pair each chained matcher with the matching scoped counter.</li></ul></details>
+</section>
+
+<section class="item"><h2>Test gaps</h2><ul class="plain"><li>Multi-pick cap (25) and Escape / shortcut copy have no E2E in either browser.</li><li>Firefox suite covers only panel position and picking from the panel. Missing: multi-pick, clipboard, settings.</li></ul></section>
+
+<section class="item"><h2>README banner</h2><p><code>sites/public/assets/pickwright-banner.png</code> still shows <code>getByLabel</code> picks and the old popup design. The repo has no source file for it, so the image must be recreated.</p></section>
+
+<section class="item"><h2>Later</h2><div class="scroll"><table class="later"><thead><tr><th>#</th><th>Item</th><th>Worth</th><th>Notes</th></tr></thead><tbody>
+<tr><td>C2</td><td>Full <code>getElementAccessibleName</code></td><td>MED-HIGH, large</td><td>What item 1 leaves out: <code>aria-labelledby</code> chains, <code>::before/::after</code> content, recursion, full hidden handling. Mismatch → wrong <code>getByRole</code> name.</td></tr>
+<tr><td>X1</td><td>Cross-origin iframes</td><td>MED, large</td><td>Payment and login widgets. <code>content_scripts</code> has no <code>all_frames</code>, so picking stops at the frame edge. Needs picker state shared across frames, and the parent frame supplying the <code>frameLocator</code> part.</td></tr>
+<tr><td>D2</td><td><code>elementText</code> / <code>getElementLabels</code></td><td>MED</td><td>Shadow-aware text and full label collection. <code>findAssociatedLabel</code> covers the first <code>for=</code> + ancestor <code>&lt;label&gt;</code> only.</td></tr>
+<tr><td>D3</td><td>Cross-shadow traversal</td><td>MED</td><td><code>parentElementOrShadowHost</code>, <code>closestCrossShadow</code>. Needed for A1 inside web components. CSS path currently stays within one root.</td></tr>
+<tr><td>C1 ph4</td><td>Scoped grid roles</td><td>LOW</td><td><code>td</code>/<code>th</code> → <code>gridcell</code> inside <code>role=grid/treegrid</code>. ~15 lines. Real data-grids carry explicit <code>role</code>, which <code>roleOf</code> already honors, so this only fires for a bare <code>&lt;td&gt;</code> in <code>&lt;table role=grid&gt;</code>. Do it if a real case appears.</td></tr>
+<tr><td>B5</td><td>role + <code>description</code></td><td>LOW</td><td><code>getByRole(role, { name, description })</code> when ambiguous. Niche.</td></tr>
+</tbody></table></div><details class="plan"><summary>Playwright source files</summary><p>Playwright sources (microsoft/playwright <code>main</code>): <code>packages/injected/src/selectorGenerator.ts</code> (orchestrator, core ported), <code>roleUtils.ts</code> (ARIA roles + accname), <code>selectorUtils.ts</code> (element text, labels), <code>domUtils.ts</code> (visibility, shadow), <code>packages/isomorphic/stringUtils.ts</code> (escaping), <code>locatorUtils.ts</code> (<code>getBy*</code> builders), <code>locatorGenerators.ts</code> (token → per-language syntax).</p></details></section>
+
+<section class="item"><h2>Dev-only npm advisories</h2>
+<div class="bar"><div class="b1">8 fixable</div><div class="b2">16 left after npm audit fix</div></div>
+<p><code>npm audit</code> (2026-12-24): 24 advisories, all dev tree; <code>npm audit --omit=dev</code> reports 0. <code>image-size</code> is no longer flagged.</p><ul class="plain"><li>Next: run <code>npm audit fix</code> → 16 left (3 moderate, 13 high; tried on a lockfile copy).</li><li>Rest comes through <code>html-webpack-plugin</code> and <code>web-ext</code> → <code>addons-linter</code> (<code>css-what</code>, <code>domutils</code>, <code>cheerio</code>). Do not use <code>npm audit fix --force</code>: it installs <code>html-webpack-plugin@2.5.0</code>, a breaking downgrade. Recheck when either package updates.</li></ul></section>
+
+<section class="item"><h2>Not doing</h2><ul class="plain"><li><b>Strategy priority setting</b>: users would reorder scores they cannot see, and it undoes "best unique locator wins".</li><li><b>Action copy format</b> (<code>await page….click();</code>): right action depends on the element (<code>click</code>, <code>fill</code>, <code>check</code>), and a pick stores only the tag.</li><li><b><code>multiple</code> mode</b> (A4): popup already lists alternatives.</li><li><b><code>internal:has-text</code> combos</b> (B6): rarely the best locator.</li><li><b><code>forTextExpect</code> mode, ARIA state helpers</b> (<code>getAriaChecked</code> etc.): assertions, not picking.</li><li><b>Python / Java / C# output</b> (<code>locatorGenerators.ts</code>): needs the token model first; only relevant if other languages are ever offered.</li></ul></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+const attr = $('attr');
+function showAttr() {
+  const on = attr.value.split(',').map((s) => s.trim()).includes('data-qa');
+  $('attr-out').textContent = on ? "getByTestId('submit')" : "getByRole('button', { name: 'Submit' })";
+}
+attr.addEventListener('input', showAttr);
+showAttr();
+
+const LOC = "getByRole('button', { name: 'Save' })";
+const FORMATS = [LOC, 'page.' + LOC, 'readonly saveButton = this.page.' + LOC + ';'];
+function showFormat(i) {
+  $('fmt-out').textContent = FORMATS[i];
+  document.querySelectorAll('#fmt button').forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)));
+}
+$('fmt').addEventListener('click', (e) => { if (e.target.dataset.f) showFormat(Number(e.target.dataset.f)); });
+showFormat(0);
+
+const NAMES = ['Edit button', 'table cell', 'table row'];
+let level = 0;
+function showLevel(next) {
+  level = Math.max(0, Math.min(2, next));
+  document.querySelectorAll('.nest').forEach((n) => n.classList.toggle('on', Number(n.dataset.n) === level));
+  $('nest-out').textContent = 'Selected: ' + NAMES[level];
+}
+$('up').onclick = () => showLevel(level + 1);
+$('down').onclick = () => showLevel(level - 1);
+showLevel(0);
+
+const ORDERS = [['Ann Lee', 'Bob Ray', 'John Smith'], ['John Smith', 'Ann Lee', 'Bob Ray'], ['Bob Ray', 'John Smith', 'Ann Lee']];
+let order = 0;
+function showRows() {
+  const rows = ORDERS[order];
+  $('people').innerHTML = rows.map((n, i) => {
+    const cls = [i === 2 ? 'hit-old' : '', n === 'John Smith' ? 'hit-new' : ''].join(' ');
+    return '<tr class="' + cls + '"><td>' + n + '</td><td><button type="button" tabindex="-1">Edit</button></td></tr>';
+  }).join('');
+  const ok = rows[2] === 'John Smith';
+  $('chain-out').textContent = ok ? 'Both locators point to John Smith.' : "Today's locator now points to " + rows[2] + '.';
+  $('chain-out').className = ok ? 'ok' : 'no';
+}
+$('shuffle').onclick = () => { order = (order + 1) % ORDERS.length; showRows(); };
+showRows();
+</script>
+</body>
+</html>

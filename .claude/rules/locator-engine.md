@@ -13,7 +13,7 @@ paths:
 - `SCORE` in `playwright-port.ts` is the only source of order. Never restate the order in prose or comments.
 - `score.ts` has no per-strategy ranking: lowest-scoring **unique** candidate wins. Emit order in `generate.ts` only breaks ties.
 - Role `.nth(N)`: only when role alone matches >1 visible element and index ≤ 5. Exempt from the role-only dedupe in `score.ts` — it is the recourse when role+name is not unique.
-- `SCORE.label` is near-unreachable by design (matches Playwright); its contrived fixture is deliberate. Open decision: `notes/backlog.md`.
+- Never emit `getByLabel`: a labelled control normally wins as role + name, and for a picked label it resolves to the control instead. `LocatorStrategy` keeps the member only for stored history.
 - Changing `SCORE` fails cases in `tests/engine/locator.spec.ts` by design. Decide per case whether the new winner is intended — never paste actual output back in to go green.
 
 ## Uniqueness
@@ -23,7 +23,7 @@ paths:
   - Full value → `countTextMatches` for text, `isUnique` for attributes.
   - Trimmed value (`suitableTextAlternatives`) resolves as substring → `isUniqueTextSubstring` for text, `countAttrSubstring(...) === 1` for placeholder/alt/title. Never `isUnique(cssAttr(...))`: CSS `[attr="x"]` is exact.
 - Text substring counting applies the innermost-element rule: every ancestor also contains the substring.
-- `isUnique` ignores visibility; role/text/label/substring counts require it. On a zero-size element no trimmed variant can be unique → use a block element in fixtures where one should win.
+- `isUnique` ignores visibility; role/text/substring counts require it. On a zero-size element no trimmed variant can be unique → use a block element in fixtures where one should win.
 
 ## Framework noise
 

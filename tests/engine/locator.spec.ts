@@ -90,16 +90,6 @@ test.describe('priority ladder', () => {
       expected: `getByRole('textbox', { name: 'Email' })`,
     },
     {
-      // Narrow by construction: getAccessibleName() consults the label first, so a
-      // labeled element normally wins at roleWithName (100) before label (120) is
-      // reached. It takes aria-label diverging from the <label> text, plus a
-      // duplicate aria-label, to make role+name non-unique and let label win.
-      name: 'label: wins when role+name is ambiguous but the label is not',
-      html: `<label for="a">Nickname</label><input id="a" aria-label="Nick"><input id="b" aria-label="Nick">`,
-      pick: '#a',
-      expected: `getByLabel('Nickname')`,
-    },
-    {
       name: 'placeholder: beats role-only and css',
       html: `<input placeholder="Search">`,
       pick: 'input',
@@ -307,6 +297,25 @@ test.describe('uniqueness and matcher semantics', () => {
 // jsdom's 0x0 rects would make every count wrong.
 test.describe('role and accessible name', () => {
   run([
+    {
+      name: 'label: picking the label gives its own text, not the control it names',
+      html: `<label id="email-label" for="email">Email</label><input id="email">`,
+      pick: '#email-label',
+      expected: `getByText('Email')`,
+    },
+    {
+      name: 'label: picking text inside a label gives that text, not the control',
+      html: `<label><span>Email</span><input></label>`,
+      pick: 'span',
+      expected: `getByText('Email')`,
+    },
+    {
+      // Playwright names the control by aria-label here, so the label text matches nothing.
+      name: 'label: text overridden by an ambiguous aria-label is never used',
+      html: `<label for="nick-a">Nickname</label><input id="nick-a" aria-label="Nick"><input id="nick-b" aria-label="Nick">`,
+      pick: '#nick-a',
+      expected: `locator('#nick-a')`,
+    },
     {
       name: 'name from content for a role in NAME_FROM_CONTENT_ROLES',
       html: `<h2>Dashboard</h2>`,

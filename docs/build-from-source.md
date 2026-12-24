@@ -104,15 +104,14 @@ Locators are generated and scored in this order (highest priority first):
 | 1 | `getByTestId` (`data-testid`) | `getByTestId('submit-btn')` |
 | 2 | Other test-ID attribute as CSS (`data-test-id`, `data-cy`) | `locator('[data-cy="submit-btn"]')` |
 | 3 | `getByRole` + name | `getByRole('button', { name: 'Submit' })` |
-| 4 | `getByLabel` | `getByLabel('Email address')` |
-| 5 | `getByPlaceholder` | `getByPlaceholder('Search...')` |
-| 6 | `getByAltText` | `getByAltText('Company logo')` |
-| 7 | `getByText` | `getByText('Sign in')` |
-| 8 | `getByTitle` | `getByTitle('Close')` |
-| 9 | Angular `formcontrolname` | `locator('[formcontrolname="email"]')` |
-| 10 | CSS `#id` (stable ids only) | `locator('#login-form')` |
-| 11 | `getByRole` without name | `getByRole('button')` |
-| 12 | CSS tag / attribute selector | `locator('input[name="email"]')` |
-| 13 | CSS path fallback | `locator('#login-form > button')` |
+| 4 | `getByPlaceholder` | `getByPlaceholder('Search...')` |
+| 5 | `getByAltText` | `getByAltText('Company logo')` |
+| 6 | `getByText` | `getByText('Sign in')` |
+| 7 | `getByTitle` | `getByTitle('Close')` |
+| 8 | Angular `formcontrolname` | `locator('[formcontrolname="email"]')` |
+| 9 | CSS `#id` (stable ids only) | `locator('#login-form')` |
+| 10 | `getByRole` without name | `getByRole('button')` |
+| 11 | CSS tag / attribute selector | `locator('input[name="email"]')` |
+| 12 | CSS path fallback | `locator('#login-form > button')` |
 
 Candidates must match exactly one element. `.nth(n)` is a last resort for ambiguous role matches without an accessible name.
