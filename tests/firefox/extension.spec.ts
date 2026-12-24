@@ -1,5 +1,5 @@
 import path from 'path';
-import { Builder, By, until, type WebDriver } from 'selenium-webdriver';
+import { Builder, By, Key, Origin, until, type WebDriver } from 'selenium-webdriver';
 import * as firefox from 'selenium-webdriver/firefox';
 import { test, expect } from '../fixtures';
 
@@ -98,6 +98,35 @@ test.describe('Pickwright Firefox extension', () => {
       .toBe(true);
   }
 
+  /** Clicks a sidebar button with the real mouse, which moves focus there and counts as a user gesture. */
+  async function clickSidebarButton(name: string): Promise<void> {
+    const button = await inSidebar<{ x: number; y: number }>(
+      `const btn = [...doc.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(name)}));
+       const rect = btn.getBoundingClientRect();
+       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };`,
+    );
+    const offset = await inBrowserUi<{ x: number; y: number }>(
+      `const sidebar = document.getElementById('sidebar');
+       const outer = sidebar.getBoundingClientRect();
+       const inner = sidebar.contentDocument.querySelector('browser').getBoundingClientRect();
+       return { x: outer.x + inner.x, y: outer.y + inner.y };`,
+    );
+    await driver.setContext(firefox.Context.CHROME);
+    try {
+      await driver
+        .actions()
+        .move({
+          x: Math.round(offset.x + button.x),
+          y: Math.round(offset.y + button.y),
+          origin: Origin.VIEWPORT,
+        })
+        .click()
+        .perform();
+    } finally {
+      await driver.setContext(firefox.Context.CONTENT);
+    }
+  }
+
   test('sidebar stays closed on install and opens from the toolbar popup', async () => {
     expect(await inBrowserUi<boolean>('return Boolean(SidebarController.isOpen)')).toBe(false);
     await openSidebarFromToolbar();
@@ -165,5 +194,146 @@ test.describe('Pickwright Firefox extension', () => {
     await clickToolbarAction('Open in new window');
     await driver.sleep(500);
     expect(await driver.getAllWindowHandles()).toHaveLength(2);
+  });
+
+  test('a pick from the sidebar reaches the clipboard and history', async () => {
+    const readClipboard = () => inBrowserUi<string>('return navigator.clipboard.readText()');
+    await openSidebarFromToolbar();
+    await inBrowserUi(`return navigator.clipboard.writeText('not copied yet')`);
+    expect(await readClipboard()).toBe('not copied yet');
+
+    await clickSidebarButton('Pick element');
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(1);
+    await driver.findElement(By.id('testid-button')).click();
+
+    await expect.poll(readClipboard).toBe("getByTestId('submit-btn')");
+    await expect
+      .poll(() =>
+        inSidebar<string[]>(
+          `return [...doc.querySelectorAll('.history .row-locator')].map((row) => row.textContent)`,
+        ),
+      )
+      .toEqual(["getByTestId('submit-btn')"]);
+  });
+
+  test('multi-pick from the sidebar groups picks and copies the list on stop', async () => {
+    const expectedList = [
+      "getByTestId('submit-btn'); // submitBtn",
+      "getByRole('textbox', { name: 'Email Address' }); // emailAddressInput",
+      "frameLocator('iframe#test-iframe').getByRole('button', { name: 'Click Frame Button' }); // clickFrameButton",
+    ].join('\n');
+    // Windows clipboard stores \n as \r\n.
+    const readClipboard = async () =>
+      (await inBrowserUi<string>('return navigator.clipboard.readText()')).replace(/\r\n/g, '\n');
+    await openSidebarFromToolbar();
+    await inBrowserUi(`return navigator.clipboard.writeText('not copied yet')`);
+
+    await clickSidebarButton('Pick multiple');
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(1);
+    await driver.findElement(By.id('testid-button')).click();
+    await driver.findElement(By.id('email-field')).click();
+    // WebDriver does not scroll the parent page to an element inside an iframe.
+    const frame = await driver.findElement(By.id('test-iframe'));
+    await driver.executeScript('arguments[0].scrollIntoView()', frame);
+    await driver.switchTo().frame(frame);
+    await driver.findElement(By.id('iframe-btn')).click();
+    await driver.switchTo().defaultContent();
+
+    await expect
+      .poll(() =>
+        inSidebar<string[]>(
+          `return [...doc.querySelectorAll('.group-title, .group .row-name')].map((el) => el.textContent)`,
+        ),
+      )
+      .toEqual(['3 locators', ' // submitBtn', ' // emailAddressInput', ' // clickFrameButton']);
+    // One group holds every pick: no separate history rows.
+    expect(await inSidebar<number>(`return doc.querySelectorAll('.history-list > *').length`)).toBe(
+      1,
+    );
+    expect(await readClipboard()).toBe('not copied yet');
+
+    await clickSidebarButton('Stop picking');
+    await expect.poll(readClipboard).toBe(expectedList);
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(0);
+  });
+
+  test('Escape with focus in the sidebar stops picking', async () => {
+    await openSidebarFromToolbar();
+    await clickSidebarButton('Pick element');
+    await expect
+      .poll(() => inSidebar<string>(`return doc.querySelector('.btn-pick-row').textContent`))
+      .toBe('Stop picking');
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(1);
+    await driver
+      .actions()
+      .move({ origin: driver.findElement(By.id('testid-button')) })
+      .perform();
+    await expect
+      .poll(() => driver.findElement(By.id('pickwright-highlight')).isDisplayed())
+      .toBe(true);
+    expect(await inSidebar<boolean>('return doc.hasFocus()')).toBe(true);
+
+    await driver.setContext(firefox.Context.CHROME);
+    try {
+      await driver.actions().sendKeys(Key.ESCAPE).perform();
+    } finally {
+      await driver.setContext(firefox.Context.CONTENT);
+    }
+
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(0);
+    await expect
+      .poll(() => inSidebar<string>(`return doc.querySelector('.btn-pick-row').textContent`))
+      .toContain('Pick element');
+  });
+
+  test('sidebar re-syncs its picking state after a tab switch', async ({ serverUrl }) => {
+    const pickRow = () =>
+      inSidebar<string>(`return doc.querySelector('.btn-pick-row').textContent`);
+    const pageHandle = await driver.getWindowHandle();
+    await openSidebarFromToolbar();
+    await clickSidebarButton('Pick element');
+    await expect.poll(pickRow).toBe('Stop picking');
+
+    await driver.switchTo().newWindow('tab');
+    await driver.get(`${serverUrl}/tests/test-page.html`);
+    const otherHandle = await driver.getWindowHandle();
+    await expect.poll(pickRow).toContain('Pick element');
+
+    await driver.switchTo().window(pageHandle);
+    await expect.poll(pickRow).toBe('Stop picking');
+    await driver.switchTo().window(otherHandle);
+    await expect.poll(pickRow).toContain('Pick element');
+  });
+
+  test('sidebar re-syncs its picking state after a reload and a navigation', async ({
+    serverUrl,
+  }) => {
+    const pickRow = () =>
+      inSidebar<string>(`return doc.querySelector('.btn-pick-row').textContent`);
+    await openSidebarFromToolbar();
+
+    await clickSidebarButton('Pick element');
+    await expect.poll(pickRow).toBe('Stop picking');
+    await driver.navigate().refresh();
+    await expect.poll(pickRow).toContain('Pick element');
+
+    // The panel still controls the reloaded page.
+    await clickSidebarButton('Pick element');
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(1);
+    await expect.poll(pickRow).toBe('Stop picking');
+    await driver.get(`${serverUrl}/tests/test-page.html?navigated`);
+    await expect.poll(pickRow).toContain('Pick element');
   });
 });
