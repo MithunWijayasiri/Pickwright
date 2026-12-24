@@ -14,6 +14,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 | `npm run test` | Playwright E2E in Chromium (builds first) |
 | `npm run test:firefox` | E2E in installed Firefox via Selenium (builds first; `CI=1` → headless) |
 | `npm run test:engine` | Locator engine unit tests (builds harness first) |
+| `npm run test:coverage` | Engine + Chrome E2E with V8 coverage → `coverage/lcov.info` |
 | `cd sites && npm run dev` | Site dev server → `http://localhost:4321` (`npm ci` there once) |
 | `cd sites && npm run build` | Site build → `sites/dist/` (root base, as Vercel serves it) |
 | `cd sites && MSYS_NO_PATHCONV=1 SITE_BASE=/Pickwright npm run build` | Site build as GitHub Pages serves it (Git Bash needs `MSYS_NO_PATHCONV`) |

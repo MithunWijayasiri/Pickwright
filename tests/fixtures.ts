@@ -1,7 +1,8 @@
-import { test as base, chromium, type BrowserContext } from '@playwright/test';
+import { test as base, chromium, type BrowserContext, type Page } from '@playwright/test';
 import path from 'path';
 import fs from 'fs';
 import http from 'http';
+import { addCoverage, startWorkerCoverage } from './coverage';
 
 // Fixtures are worker-scoped so a single Chromium context (and the static
 // server) is launched once and reused across every test in the worker. With
@@ -94,7 +95,54 @@ export const test = base.extend<
         args,
       });
 
+      const pendingCollectors: Array<() => Promise<void>> = [];
+      let stopWorkerCoverage: (() => Promise<void>) | null = null;
+
+      if (process.env.COVERAGE) {
+        const trackPage = (page: Page) => {
+          const started = page.coverage
+            .startJSCoverage({ resetOnNavigation: false })
+            .catch(() => {});
+          let collected = false;
+          const collect = async () => {
+            if (collected || page.isClosed()) return;
+            collected = true;
+            try {
+              await started;
+              const entries = await page.coverage.stopJSCoverage();
+              await addCoverage(entries);
+            } catch {
+              // Target may already be closing (e.g. popup calling window.close()).
+            }
+          };
+          const origClose = page.close.bind(page);
+          page.close = async (options) => {
+            await collect();
+            return origClose(options);
+          };
+          pendingCollectors.push(collect);
+        };
+
+        for (const page of context.pages()) trackPage(page);
+        context.on('page', trackPage);
+
+        let [background] = context.serviceWorkers();
+        if (!background) {
+          background = await context.waitForEvent('serviceworker');
+        }
+        stopWorkerCoverage = await startWorkerCoverage(context, background.url());
+      }
+
       await use(context);
+
+      if (process.env.COVERAGE) {
+        for (const collect of pendingCollectors) {
+          await collect();
+        }
+        if (stopWorkerCoverage) {
+          await stopWorkerCoverage();
+        }
+      }
 
       await context.close();
 
