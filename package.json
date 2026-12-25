@@ -22,9 +22,9 @@
     "test:coverage": "cross-env COVERAGE=1 TEST_HARNESS=1 webpack --mode production && cross-env COVERAGE=1 playwright test --project=engine --project=chromium"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "@types/chrome": "^0.3.9",
-    "@types/react": "^19.3.3",
+    "@playwright/test": "^1.66.1",
+    "@types/chrome": "^0.3.10",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/selenium-webdriver": "^4.35.7",
     "copy-webpack-plugin": "^14.0.0",
@@ -34,13 +34,13 @@
     "mini-css-extract-plugin": "^2.9.0",
     "monocart-coverage-reports": "^3.3.2",
     "oxlint": "^1.99.0",
-    "prettier": "^3.10.2",
-    "selenium-webdriver": "^4.51.0",
+    "prettier": "^3.10.3",
+    "selenium-webdriver": "^4.55.0",
     "ts-loader": "^10.0.0",
     "typescript": "^7.1.2",
     "web-ext": "^10.8.0",
-    "webpack": "^5.113.0",
-    "webpack-cli": "^7.3.1"
+    "webpack": "^5.114.2",
+    "webpack-cli": "^7.3.3"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.0",
