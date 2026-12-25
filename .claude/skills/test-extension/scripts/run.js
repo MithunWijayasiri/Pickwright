@@ -26,7 +26,7 @@ async function main() {
     const browser = await require(`./${browserName}`)(url());
     let timer;
     try {
-      // Own deadline instead of an outer kill: close() restores the user's clipboard.
+      // Own deadline instead of an outer kill, which would leave the browser and its profile behind.
       await Promise.race([
         scenario({
           ...browser,

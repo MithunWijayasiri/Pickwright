@@ -76,7 +76,7 @@ public class U {
       EmptyClipboard();
       if (text.Length == 0) return;
       Put(13, System.Text.Encoding.Unicode.GetBytes(text + "\0"));
-      // Keeps markers and the restored text out of the user's clipboard history (Win+V).
+      // Keeps scenario writes out of the user's clipboard history (Win+V).
       Put(RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"), new byte[4]);
     } finally { CloseClipboard(); }
   }
@@ -123,13 +123,6 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'keys' {
         if ([U]::Pid([U]::GetForegroundWindow()) -ne $chromePid) { throw 'test Chrome window lost focus; rerun' }
         [U]::Keys([uint16[]]$a[1].Split(','))
-      }
-      'check' {
-        $data = [Windows.Forms.Clipboard]::GetDataObject()
-        if ($data) {
-          $other = $data.GetFormats($false) | Where-Object { $_ -notin 'UnicodeText', 'Text', 'OEMText', 'Locale', 'ExcludeClipboardContentFromMonitorProcessing' }
-          if ($other) { throw "clipboard holds more than plain text and cannot be restored: $($other -join ', ')" }
-        }
       }
       'get' {
         $reply = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([Windows.Forms.Clipboard]::GetText()))

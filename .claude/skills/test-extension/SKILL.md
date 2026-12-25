@@ -20,7 +20,7 @@ One scenario file runs in both browsers with the side panel open. Windows only.
    npm run build && npm run build:firefox
    ```
 
-2. Tell the user before a Chrome run: a window opens on top and takes focus for up to a minute; they should not type or click meanwhile. Cursor jumps for each click, then returns. Locators the extension copies stay in clipboard history (Win+V).
+2. Tell the user before a Chrome run: a window opens on top and takes focus for up to a minute; they should not type or click meanwhile. Cursor jumps for each click, then returns. The run replaces their clipboard and does not restore it; locators the extension copies stay in clipboard history (Win+V).
 3. Write the scenario in the scratchpad or temp dir, not the repo. Start from `scripts/scenarios/multi-pick-shortcut.js`.
 4. Run from repo root:
 
@@ -67,9 +67,7 @@ Page is `tests/test-page.html`. Side panel is the only surface: toolbar popup an
 ## Failures
 
 - `test Chrome window lost focus` / `click target is not the test Chrome window` → user is on the PC. Rerun once; again → tell the user and wait.
-- `clipboard holds more than plain text` → run refuses, because it could not restore the listed formats (browser and editor copies often carry HTML). Ask the user to copy plain text first, e.g. from Notepad.
 - `is not built`, `timeout: extension` → build missing or broken. Build, rerun.
-- Never kill a Chrome run: its cleanup restores the user's clipboard. The scenario is cut off after 60 s, then cleanup runs; wait for exit. Ctrl+C also cleans up.
-- `clipboard was not restored` → tell the user their copied text is lost.
+- Do not kill a run: it leaves the browser and its temp profile behind. The scenario is cut off after 60 s, then cleanup runs.
 
 New regression found → add an E2E in `tests/` too; scenarios are not run by CI.
