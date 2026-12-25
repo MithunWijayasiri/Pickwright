@@ -83,6 +83,8 @@ export const test = base.extend<
       const args = [
         `--disable-extensions-except=${pathToExtension}`,
         `--load-extension=${pathToExtension}`,
+        // Plain http host: navigator.clipboard is undefined there, unlike on 127.0.0.1.
+        '--host-resolver-rules=MAP insecure.test 127.0.0.1',
       ];
       if (process.env.CI) {
         args.push('--headless=new');

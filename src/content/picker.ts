@@ -180,10 +180,7 @@ function onClick(e: MouseEvent): void {
     });
     showToast(best.value, `✓ Picked ${sessionPicks.length}/${MAX_GROUP_PICKS}`, isDropdown);
   } else {
-    if (copyOnPick) {
-      copyToClipboard(best.value);
-    }
-    showToast(best.value, copyOnPick ? '✓ Copied' : '✓ Picked', isDropdown);
+    void copySinglePick(best.value, isDropdown);
   }
 
   broadcast({
@@ -202,8 +199,13 @@ function onClick(e: MouseEvent): void {
   if (!multiPickerActive) {
     deactivatePicker();
   } else if (sessionPicks.length >= MAX_GROUP_PICKS) {
-    stopPicking();
+    void stopPicking();
   }
+}
+
+async function copySinglePick(locator: string, isDropdown: boolean): Promise<void> {
+  const copied = copyOnPick && (await copyToClipboard(locator));
+  showToast(locator, copied ? '✓ Copied' : '✓ Picked', isDropdown);
 }
 
 function sessionCopyText(): string | undefined {
@@ -212,26 +214,30 @@ function sessionCopyText(): string | undefined {
 
 // Page-side stop (Escape, shortcut, pick cap): multi-pick copies the session
 // list here; a popup-side stop copies from the popup instead (MULTI_PICK_STOP).
-function stopPicking(): void {
-  if (multiPickerActive && sessionPicks.length > 0) {
-    const copyText = sessionCopyText();
-    if (copyText) copyToClipboard(copyText);
-    const count = `${sessionPicks.length} locator${sessionPicks.length === 1 ? '' : 's'}`;
-    const limit = sessionPicks.length >= MAX_GROUP_PICKS ? 'Limit reached · ' : '';
-    showToast(
-      locatorNames(sessionPicks).join(', '),
-      `${limit}${copyText ? '✓ Copied' : '✓ Saved'} ${count}`,
-      false,
-    );
-  }
+async function stopPicking(): Promise<void> {
+  const picks = multiPickerActive ? sessionPicks : [];
+  const copyText = multiPickerActive ? sessionCopyText() : undefined;
+  // Runs before any await: the TOGGLE_PICKER response reads pickerActive synchronously.
   deactivatePicker();
+  if (picks.length === 0) return;
+
+  const copied = copyText !== undefined && (await copyToClipboard(copyText));
+  if (copyText && !copied) broadcast({ type: MESSAGE_TYPES.COPY_REQUESTED, copyText });
+
+  const count = `${picks.length} locator${picks.length === 1 ? '' : 's'}`;
+  const limit = picks.length >= MAX_GROUP_PICKS ? 'Limit reached · ' : '';
+  showToast(
+    locatorNames(picks).join(', '),
+    `${limit}${copied ? '✓ Copied' : '✓ Saved'} ${count}`,
+    false,
+  );
 }
 
 function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.preventDefault();
     e.stopImmediatePropagation();
-    stopPicking();
+    void stopPicking();
   }
 }
 
@@ -388,19 +394,40 @@ function resolveAt(x: number, y: number): Element | null {
 
 // --- Clipboard ---
 
-function copyToClipboard(text: string): void {
-  navigator.clipboard.writeText(text).catch(() => {
+/** Resolves to whether the text reached the clipboard. */
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    // navigator.clipboard is undefined on http pages, so this also throws there.
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
     const textarea = document.createElement('textarea');
     textarea.value = text;
     Object.assign(textarea.style, { position: 'fixed', opacity: '0', left: '-9999px' });
     document.body.appendChild(textarea);
     textarea.select();
+    // execCommand returns true even when a page copy handler replaces or blocks the text.
+    let written = false;
+    const writeText = (e: ClipboardEvent) => {
+      // A page can dispatch its own copy event, which never reaches the clipboard.
+      if (!e.isTrusted) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (!e.clipboardData) return;
+      e.clipboardData.setData('text/plain', text);
+      written = true;
+    };
+    window.addEventListener('copy', writeText, true);
     // execCommand is deprecated but remains the only synchronous clipboard
     // fallback when the async Clipboard API rejects. Cast through a local type
     // so the editor's deprecation marker doesn't flag this intentional fallback.
-    (document as unknown as { execCommand(commandId: string): boolean }).execCommand('copy');
+    const copied = (document as unknown as { execCommand(commandId: string): boolean }).execCommand(
+      'copy',
+    );
+    window.removeEventListener('copy', writeText, true);
     textarea.remove();
-  });
+    return copied && written;
+  }
 }
 
 // --- Toast ---
@@ -533,7 +560,7 @@ chrome.runtime.onMessage.addListener((message: CommandMessage, _sender, sendResp
   switch (message.type) {
     case MESSAGE_TYPES.TOGGLE_PICKER: {
       if (pickerActive) {
-        stopPicking();
+        void stopPicking();
       } else {
         activatePicker();
       }

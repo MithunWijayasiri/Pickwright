@@ -181,7 +181,7 @@ Step 1 is a safe standalone refactor; 2–7 land together.
 
 ## Test gaps
 
-- Multi-pick cap (25) and Escape / shortcut copy have no E2E in either browser.
+- Multi-pick cap (25) and Escape copy have no E2E in either browser.
 - Firefox suite covers only panel position and picking from the panel. Missing: multi-pick, clipboard, settings.
 
 ## README banner
