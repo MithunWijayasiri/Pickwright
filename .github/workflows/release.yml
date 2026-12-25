@@ -1,27 +1,50 @@
 name: Release
 
-# Manually-triggered release. Builds Chrome + Firefox packages, signs the
-# Firefox build via AMO, and publishes a GitHub Release — but only after the
-# E2E suite passes. Every job checks out the commit the run was started from.
+# Manually-triggered release of the version already in package.json on master.
+# Builds Chrome + Firefox packages, signs the Firefox build via AMO, and tags +
+# publishes a GitHub Release — but only after the E2E suite passes. Every job
+# checks out the commit the run was started from.
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Release version, e.g. 0.1.0 (a leading "v" is stripped)'
-        required: true
-        type: string
       firefox_sign:
         description: 'Sign the Firefox build via AMO (needs AMO_JWT_ISSUER / AMO_JWT_SECRET secrets)'
         required: true
         default: true
         type: boolean
 
+# A second run waits, then fails on the tag the first one created.
+concurrency: release
+
 permissions:
   contents: read
 
 jobs:
+  # AMO signing uses up a version number for good, so everything else waits for this.
+  version:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - name: Check branch, versions and tag
+        id: version
+        shell: bash
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/master ] || fail "Run this workflow from master, not $GITHUB_REF."
+          # package-lock.json repeats the version in two places.
+          version=$(jq -rs '[.[] | .version, (.packages[""].version // empty)] | unique | join(" ")' \
+            package.json src/manifest.json package-lock.json)
+          [[ "$version" != *" "* ]] || fail "package.json, src/manifest.json and package-lock.json versions differ: $version. Run npm run set-version in a PR."
+          tag=$(git ls-remote origin "refs/tags/v$version")
+          [ -z "$tag" ] || fail "Tag v$version already exists. Merge a version PR first, see docs/release.md."
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   e2e-chrome:
     name: E2E Chrome
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -37,6 +60,7 @@ jobs:
 
   e2e-firefox:
     name: E2E Firefox
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
@@ -51,26 +75,25 @@ jobs:
 
   release:
     name: Build & Release
-    needs: [e2e-chrome, e2e-firefox]
+    needs: [version, e2e-chrome, e2e-firefox]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
+      # "Re-run failed jobs" skips the version check, so an old run could sign or overwrite a release.
+      - name: Refuse re-runs
+        if: ${{ github.run_attempt != 1 }}
+        run: |
+          echo "::error::Do not re-run a release. Start a new run from master."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-
-      - name: Apply release version
-        run: node scripts/set-version.js "${{ inputs.version }}"
-
-      - name: Resolve version
-        id: ver
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Build Chrome package
         run: npm run build:chrome
@@ -78,9 +101,9 @@ jobs:
         run: npm run build:firefox
 
       - name: Zip Chrome package
-        run: cd dist && zip -r "../pickwright-chrome-v${{ steps.ver.outputs.version }}.zip" . && cd ..
+        run: cd dist && zip -r "../pickwright-chrome-v$VERSION.zip" . && cd ..
       - name: Zip Firefox package
-        run: cd dist-firefox && zip -r "../pickwright-firefox-v${{ steps.ver.outputs.version }}.zip" . && cd ..
+        run: cd dist-firefox && zip -r "../pickwright-firefox-v$VERSION.zip" . && cd ..
 
       - name: Sign Firefox build (AMO)
         if: ${{ inputs.firefox_sign }}
@@ -96,25 +119,17 @@ jobs:
         if: ${{ inputs.firefox_sign }}
         run: |
           mkdir -p release-assets
-          cp web-ext-artifacts/*.xpi "release-assets/pickwright-firefox-v${{ steps.ver.outputs.version }}.xpi"
+          cp web-ext-artifacts/*.xpi "release-assets/pickwright-firefox-v$VERSION.xpi"
 
-      - name: Commit version bump and tag
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add package.json src/manifest.json package-lock.json
-          git commit -m "chore(release): v${{ steps.ver.outputs.version }}" || echo "Nothing to commit"
-          git tag "v${{ steps.ver.outputs.version }}"
-          git push origin HEAD:${{ github.ref_name }}
-          git push origin "v${{ steps.ver.outputs.version }}"
-
+      # Publishing the release creates the tag at target_commitish.
       - name: Create GitHub Release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
-          tag_name: "v${{ steps.ver.outputs.version }}"
-          name: "Pickwright v${{ steps.ver.outputs.version }}"
+          tag_name: "v${{ env.VERSION }}"
+          target_commitish: ${{ github.sha }}
+          name: "Pickwright v${{ env.VERSION }}"
           generate_release_notes: true
           files: |
-            pickwright-chrome-v${{ steps.ver.outputs.version }}.zip
-            pickwright-firefox-v${{ steps.ver.outputs.version }}.zip
+            pickwright-chrome-v${{ env.VERSION }}.zip
+            pickwright-firefox-v${{ env.VERSION }}.zip
             release-assets/*.xpi
