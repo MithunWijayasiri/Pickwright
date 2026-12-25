@@ -339,6 +339,25 @@ test.describe('Pickwright Firefox extension', () => {
       .toBe(1);
   });
 
+  test('a page copy handler cannot replace the copied locator', async ({ serverUrl }) => {
+    await driver.get(`${serverUrl.replace('127.0.0.1', 'insecure.test')}/tests/test-page.html`);
+    await driver.executeScript(`document.addEventListener('copy', (e) => {
+      e.clipboardData.setData('text/plain', 'replaced by the page');
+      e.preventDefault();
+    })`);
+    await openSidebarFromToolbar();
+    await inBrowserUi(`return navigator.clipboard.writeText('not copied yet')`);
+    await clickSidebarButton('Pick element');
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(1);
+    await driver.findElement(By.id('testid-button')).click();
+
+    await expect
+      .poll(() => inBrowserUi<string>('return navigator.clipboard.readText()'))
+      .toBe("getByTestId('submit-btn')");
+  });
+
   test('Escape with focus in the sidebar stops picking', async () => {
     await openSidebarFromToolbar();
     await clickSidebarButton('Pick element');

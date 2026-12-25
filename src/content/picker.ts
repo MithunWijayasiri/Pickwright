@@ -406,14 +406,25 @@ async function copyToClipboard(text: string): Promise<boolean> {
     Object.assign(textarea.style, { position: 'fixed', opacity: '0', left: '-9999px' });
     document.body.appendChild(textarea);
     textarea.select();
+    // execCommand returns true even when a page copy handler replaces or blocks the text.
+    let written = false;
+    const writeText = (e: ClipboardEvent) => {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (!e.clipboardData) return;
+      e.clipboardData.setData('text/plain', text);
+      written = true;
+    };
+    window.addEventListener('copy', writeText, true);
     // execCommand is deprecated but remains the only synchronous clipboard
     // fallback when the async Clipboard API rejects. Cast through a local type
     // so the editor's deprecation marker doesn't flag this intentional fallback.
     const copied = (document as unknown as { execCommand(commandId: string): boolean }).execCommand(
       'copy',
     );
+    window.removeEventListener('copy', writeText, true);
     textarea.remove();
-    return copied;
+    return copied && written;
   }
 }
 
