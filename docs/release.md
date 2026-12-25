@@ -35,7 +35,11 @@ The Firefox add-on identity (`browser_specific_settings.gecko.id`) and data-coll
 
 - The workflow never pushes to `master`, so branch protection needs no bypass for it. A tag ruleset that restricts creating `v*` tags would block it.
 - Do not merge `.github/workflows/` changes while a release runs: `GITHUB_TOKEN` cannot tag a commit whose workflow files differ from `master`.
-- Run failed → check the Releases page first. Release published → it is complete, continue with the changelog PR. Not published → delete any leftover draft release, then start a new run; a re-run is refused. Failed after AMO signing but not published → that version number is used up, release the next patch version.
+- Run failed → check the Releases page first; a re-run is refused.
+  - Release published → it is complete, continue with the changelog PR.
+  - Not published → delete any leftover draft release. If the AMO signing step started, check AMO for the version even if that step failed: `web-ext` submits it before waiting for approval and downloading.
+    - Version on AMO → that number is used up, release the next patch version.
+    - Not on AMO, or signing never started → start a new run.
 - Local build equivalents: `npm run build:chrome`, `npm run build:firefox`,
   `npm run set-version <version>`.
 - Listed AMO submission and unlisted self-distribution are separate workflows;
