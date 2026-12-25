@@ -216,21 +216,13 @@ const onChangelog = Astro.url.pathname.replace(/\/?$/, '/') === changelog;
     inset: 0;
     background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--foreground) 32%, transparent) 50%, transparent 65%);
     transform: translateX(-100%);
-    animation: log-sheen 0.9s ease-out 1.2s;
   }
 
   .log:hover::after {
-    animation: log-sheen-hover 0.9s ease-out;
+    animation: log-sheen 0.9s ease-out;
   }
 
-  /* Two names, because a repeated name would not restart on hover. */
   @keyframes log-sheen {
-    to {
-      transform: translateX(100%);
-    }
-  }
-
-  @keyframes log-sheen-hover {
     to {
       transform: translateX(100%);
     }

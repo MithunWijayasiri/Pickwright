@@ -30,10 +30,6 @@ export const badge = tv({
       text: "",
       frosted: "",
     },
-    eyebrow: {
-      true: "uppercase tracking-wider",
-      false: "",
-    },
     size: {
       sm: "px-2.5 py-0.5 text-xs [&_svg:not([class*='size-'])]:size-3",
       md: "px-3 py-0.5 text-sm [&_svg:not([class*='size-'])]:size-4",
@@ -312,7 +308,6 @@ export const badge = tv({
   defaultVariants: {
     variant: "default",
     size: "md",
-    eyebrow: false,
     isLink: false,
   },
 });
