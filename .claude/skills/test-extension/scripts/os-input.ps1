@@ -57,7 +57,7 @@ public class U {
   // Not Set-Clipboard: it makes this script the clipboard owner, and Chrome's next copy hangs waiting for it.
   public static void SetClipboard(string text) {
     for (int n = 0; !OpenClipboard(IntPtr.Zero); n++) {
-      if (n == 20) throw new Exception("clipboard is in use by another program");
+      if (n == 100) throw new Exception("clipboard is in use by another program");
       System.Threading.Thread.Sleep(50);
     }
     try {
@@ -133,6 +133,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[1]))
         [U]::SetClipboard($text)
       }
+      default { throw "unknown command: $($a[0])" }
     }
   } catch {
     $reply = 'ERR ' + $_.Exception.Message.Replace("`r", '').Replace("`n", ' ')

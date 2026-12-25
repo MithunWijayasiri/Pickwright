@@ -14,12 +14,23 @@ async function until(fn, label, timeout = 8000) {
     try {
       const value = await fn();
       if (value) return value;
+      lastError = undefined;
     } catch (error) {
       lastError = error;
     }
     await sleep(150);
   }
   throw new Error(`timeout: ${label}${lastError ? ` (${lastError.message})` : ''}`);
+}
+
+/** Runs a cleanup step. Failure is reported, not thrown, so it cannot hide the scenario's error. */
+async function cleanup(failure, step) {
+  try {
+    await step();
+  } catch (error) {
+    console.error(`FAIL: ${failure}: ${error.message}`);
+    process.exitCode = 1;
+  }
 }
 
 /** JS expression for the first button whose text or aria-label contains name. */
@@ -57,4 +68,4 @@ async function startServer() {
   };
 }
 
-module.exports = { ROOT, sleep, until, button, centerOf, startServer };
+module.exports = { ROOT, sleep, until, cleanup, button, centerOf, startServer };

@@ -1,7 +1,8 @@
 const path = require('path');
+const vm = require('vm');
 const { Builder, Key, Origin } = require('selenium-webdriver');
 const firefox = require('selenium-webdriver/firefox');
-const { ROOT, sleep, until, centerOf } = require('./lib');
+const { ROOT, sleep, until, cleanup, centerOf } = require('./lib');
 
 // Firefox derives it from the gecko id in src/manifest.json.
 const WIDGET_ID = 'pickwright_mithunwijayasiri_dev-browser-action';
@@ -31,6 +32,8 @@ module.exports = async function launchFirefox(startUrl) {
 
   const page = (expression) => driver.executeScript(`return (${expression});`);
   const panel = async (expression) => {
+    // Throws on a syntax error; the frame script would never reply to one.
+    new vm.Script(`(${expression})`);
     const reply = await inUi(() =>
       driver.executeAsyncScript(
         `const [expression, done] = arguments;
@@ -43,8 +46,9 @@ module.exports = async function launchFirefox(startUrl) {
          };
          browser.messageManager.addMessageListener(channel, onMessage);
          browser.messageManager.loadFrameScript('data:,' + encodeURIComponent(
-           '{ let reply; try { reply = { value: ((document) => (' + expression + '))(content.document) }; }' +
-           ' catch (e) { reply = { error: String(e) }; } sendAsyncMessage(' + JSON.stringify(channel) + ', reply); }'
+           '(async (document) => (' + expression + '))(content.document)' +
+           '.then((value) => ({ value }), (e) => ({ error: String(e) }))' +
+           '.then((reply) => sendAsyncMessage(' + JSON.stringify(channel) + ', reply));'
          ), false);`,
         expression,
       ),
@@ -71,7 +75,7 @@ module.exports = async function launchFirefox(startUrl) {
     await sleep(250);
   };
 
-  const close = () => driver.quit();
+  const close = () => cleanup('Firefox did not quit', () => driver.quit());
 
   try {
     await driver.manage().window().setRect({ x: 60, y: 40, width: 1300, height: 850 });

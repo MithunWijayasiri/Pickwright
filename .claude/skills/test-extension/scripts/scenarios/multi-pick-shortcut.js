@@ -34,10 +34,11 @@ module.exports = async (s) => {
 
     await s.pressShortcut();
     await s.until(async () => !(await picking()), 'picker off');
-    const toast = await s.until(
-      () => s.page(`document.getElementById('pickwright-toast')?.textContent`),
-      'toast',
-    );
+    // The last pick's toast stays until the copy finishes.
+    const toast = await s.until(async () => {
+      const text = await s.page(`document.getElementById('pickwright-toast')?.textContent`);
+      return /\d locators/.test(text) && text;
+    }, 'summary toast');
     await s.sleep(300);
     const clipboard = await s.readClipboard();
     s.log(`${host}, focus in ${focus}`, { toast, clipboard });

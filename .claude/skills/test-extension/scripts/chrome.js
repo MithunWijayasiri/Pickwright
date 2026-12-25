@@ -6,9 +6,10 @@ const os = require('os');
 const path = require('path');
 const readline = require('readline');
 const { chromium } = require('@playwright/test');
-const { ROOT, sleep, until, centerOf } = require('./lib');
+const { ROOT, sleep, until, cleanup, centerOf } = require('./lib');
 
-const DIST = path.join(ROOT, 'dist');
+// Exact on-disk casing: ROOT inherits the shell's, and Chrome's extension id depends on it.
+const DIST = fs.realpathSync.native(path.join(ROOT, 'dist'));
 const ALT_SHIFT_L = '18,16,76';
 const ESCAPE = '27';
 const REPLY_TIMEOUT_MS = 15_000;
@@ -31,14 +32,13 @@ const bounded = (reply, closed, label) =>
   ]);
 
 function startOsInput() {
-  const ps = spawn('powershell', [
-    '-NoProfile',
-    '-STA',
-    '-ExecutionPolicy',
-    'Bypass',
-    '-File',
-    path.join(__dirname, 'os-input.ps1'),
-  ]);
+  const script = path.join(__dirname, 'os-input.ps1');
+  const ps = spawn(
+    'powershell',
+    ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', script],
+    // Its own hidden console, so Ctrl+C in the terminal does not end it before cleanup.
+    { windowsHide: true },
+  );
   const closed = new Promise((_, reject) => {
     ps.once('error', reject);
     ps.stdin.once('error', reject);
@@ -62,7 +62,10 @@ function startOsInput() {
       if (reply.startsWith('ERR ')) throw new Error(`OS input: ${reply.slice(4)}`);
       return reply;
     },
-    stop: () => ps.stdin.end(),
+    stop: async () => {
+      ps.kill();
+      await closed.catch(() => {});
+    },
   };
 }
 
@@ -70,7 +73,7 @@ async function connect(target) {
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     ws.onopen = resolve;
-    ws.onerror = reject;
+    ws.onerror = () => reject(new Error(`cannot connect: ${target.url}`));
   });
   const closed = new Promise((_, reject) => {
     ws.onclose = () => reject(new Error(`connection closed: ${target.url}`));
@@ -98,7 +101,8 @@ async function connect(target) {
       awaitPromise: true,
     });
     if (error || result.exceptionDetails) {
-      throw new Error(error?.message ?? result.exceptionDetails.exception?.description);
+      const exception = result?.exceptionDetails.exception;
+      throw new Error(error?.message ?? exception.description ?? exception.value);
     }
     return result.result.value;
   };
@@ -114,7 +118,7 @@ module.exports = async function launchChrome(startUrl) {
     await input.send('check');
     savedClipboard = await readClipboard();
   } catch (error) {
-    input.stop();
+    await input.stop();
     throw error;
   }
 
@@ -136,25 +140,35 @@ module.exports = async function launchChrome(startUrl) {
     ],
     { stdio: 'ignore' },
   );
-  const exited = new Promise((resolve) => chrome.once('exit', resolve));
+  // A failed spawn emits only 'error', never 'exit'.
+  const exited = new Promise((resolve, reject) => {
+    chrome.once('exit', resolve);
+    chrome.once('error', reject);
+  });
 
   const close = async () => {
     chrome.kill();
-    await exited;
-    try {
-      await input.send(`set ${encode(savedClipboard)}`);
-    } finally {
-      input.stop();
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-    }
+    await exited.catch(() => {});
+    // A timed-out scenario keeps running. Without its process it cannot write after the restore.
+    await input.stop();
+    await cleanup('clipboard was not restored', async () => {
+      const restore = startOsInput();
+      await restore.send(`set ${encode(savedClipboard)}`);
+      await restore.stop();
+    });
+    await cleanup('profile was not deleted', () =>
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+    );
   };
 
   try {
     const portFile = path.join(profile, 'DevToolsActivePort');
-    const port = await until(
-      () => fs.readFileSync(portFile, 'utf8').split('\n')[0],
-      'Chrome start',
-    );
+    const port = await Promise.race([
+      until(() => fs.readFileSync(portFile, 'utf8').split('\n')[0], 'Chrome start'),
+      exited.then(() => {
+        throw new Error('Chrome exited during start');
+      }),
+    ]);
     const target = (match, label) =>
       until(async () => {
         const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
@@ -167,7 +181,9 @@ module.exports = async function launchChrome(startUrl) {
     const goto = async (url) => {
       // Marks the old document, so reloading the same URL is not mistaken for already loaded.
       await page.evaluate('window.__leaving = true');
-      await page.send('Page.navigate', { url });
+      const { result, error } = await page.send('Page.navigate', { url });
+      const failure = error?.message ?? result.errorText;
+      if (failure) throw new Error(`${url}: ${failure}`);
       await until(
         () => page.evaluate(`!window.__leaving && document.readyState === 'complete'`),
         `load ${url}`,
