@@ -9,7 +9,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 | `npm run build` | Production build → `dist/` (Chrome; load as unpacked extension) |
 | `npm run build:firefox` | Firefox build → `dist-firefox/` |
 | `npm run dev` | Dev build, watch mode |
-| `npm run check` | Typecheck, lint, format check, script tests — pre-push gate, same as CI `Check` job |
+| `npm run check` | Typecheck, lint, format check, script tests — same as CI `Check` job; the pre-push hook (`.githooks/`) runs it |
 | `npm run format` | Prettier write |
 | `npm run test` | Playwright E2E in Chromium (builds first) |
 | `npm run test:firefox` | E2E in installed Firefox via Selenium (builds first; `CI=1` → headless) |

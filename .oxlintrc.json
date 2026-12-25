@@ -30,5 +30,16 @@
     "typescript/no-require-imports": "error",
     "typescript/no-unnecessary-type-constraint": "error",
     "typescript/no-unsafe-function-type": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/*.js"],
+      "env": { "node": true },
+      "rules": { "typescript/no-require-imports": "off" }
+    },
+    {
+      "files": ["tests/**/*.ts"],
+      "rules": { "no-empty-pattern": ["error", { "allowObjectPatternsAsParameters": true }] }
+    }
+  ]
 }
