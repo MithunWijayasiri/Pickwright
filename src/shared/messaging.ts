@@ -9,6 +9,7 @@ export const MESSAGE_TYPES = {
   MULTI_PICK_STOP: 'MULTI_PICK_STOP',
   PICKER_DEACTIVATED: 'PICKER_DEACTIVATED',
   ELEMENT_SELECTED: 'ELEMENT_SELECTED',
+  COPY_REQUESTED: 'COPY_REQUESTED',
   CLEAR_HISTORY: 'CLEAR_HISTORY',
 } as const;
 
@@ -82,7 +83,14 @@ export interface ElementSelectedMessage {
   };
 }
 
-export type BroadcastMessage = PickerDeactivatedMessage | ElementSelectedMessage;
+// Sent when the page cannot write the clipboard, because focus is in the panel.
+interface CopyRequestedMessage {
+  type: typeof MESSAGE_TYPES.COPY_REQUESTED;
+  copyText: string;
+}
+
+export type BroadcastMessage =
+  PickerDeactivatedMessage | ElementSelectedMessage | CopyRequestedMessage;
 
 // Popup -> background, handled directly by background (no tab relay). History
 // mutations must all go through background so they share its writeQueue —

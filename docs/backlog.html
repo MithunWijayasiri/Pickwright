@@ -203,7 +203,7 @@ th{font-weight:600;color:var(--muted);font-size:13.5px}
 <details class="plan"><summary>Tests and risks</summary><ul class="plain"><li>Engine: repeated identical row-action buttons; anchor via <code>data-testid</code> container; unique single candidates unchanged (chains only fire when nothing single is unique).</li><li>E2E: add a table with repeated row actions to <code>tests/test-page.html</code>.</li><li><b>Perf</b>: <code>onMouseMove</code> calls <code>getLocator</code> for every newly hovered element. Already about 9 ms on 1.2k elements, 40 ms on 6k, 140 ms on 18k (headless Chromium, repeated table buttons). Run chain search only in <code>onClick</code>, or cache per hovered element; hard-bound ancestor count.</li><li><b>Uniqueness mismatch</b>: pair each chained matcher with the matching scoped counter.</li></ul></details>
 </section>
 
-<section class="item"><h2>Test gaps</h2><ul class="plain"><li>Multi-pick cap (25) and Escape / shortcut copy have no E2E in either browser.</li><li>Firefox suite covers only panel position and picking from the panel. Missing: multi-pick, clipboard, settings.</li></ul></section>
+<section class="item"><h2>Test gaps</h2><ul class="plain"><li>Multi-pick cap (25) and Escape copy have no E2E in either browser.</li><li>Firefox suite covers only panel position and picking from the panel. Missing: multi-pick, clipboard, settings.</li></ul></section>
 
 <section class="item"><h2>README banner</h2><p><code>sites/public/assets/pickwright-banner.png</code> still shows <code>getByLabel</code> picks and the old popup design. The repo has no source file for it, so the image must be recreated.</p></section>
 

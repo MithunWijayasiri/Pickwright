@@ -13,6 +13,8 @@ test.describe('Pickwright Firefox extension', () => {
   test.beforeEach(async ({ serverUrl }) => {
     const options = new firefox.Options();
     if (process.env.CI) options.addArguments('-headless');
+    // Plain http host: navigator.clipboard is undefined there, unlike on 127.0.0.1.
+    options.setPreference('network.dns.localDomains', 'insecure.test');
     // Browser UI access: toolbar popup and sidebar are not WebDriver windows.
     const service = new firefox.ServiceBuilder().addArguments('--allow-system-access');
     driver = (await new Builder()
@@ -261,6 +263,80 @@ test.describe('Pickwright Firefox extension', () => {
     await expect
       .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
       .toBe(0);
+  });
+
+  test('sidebar copies the list when it has focus on a shortcut stop', async () => {
+    const readClipboard = async () =>
+      (await inBrowserUi<string>('return navigator.clipboard.readText()')).replace(/\r\n/g, '\n');
+    await openSidebarFromToolbar();
+    await inBrowserUi(`return navigator.clipboard.writeText('not copied yet')`);
+    await clickSidebarButton('Pick multiple');
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(1);
+    await driver.findElement(By.id('testid-button')).click();
+    await driver.findElement(By.id('email-field')).click();
+    await expect
+      .poll(() => inSidebar<string>(`return doc.querySelector('.group-title')?.textContent`))
+      .toBe('2 locators');
+    await clickSidebarButton('2 locators');
+    // Firefox lets the page write the clipboard for a few seconds after a click on it.
+    await expect
+      .poll(() => driver.executeScript<boolean>('return navigator.userActivation.isActive'), {
+        timeout: 10_000,
+      })
+      .toBe(false);
+
+    await driver.setContext(firefox.Context.CHROME);
+    try {
+      await driver
+        .actions()
+        .keyDown(Key.ALT)
+        .keyDown(Key.SHIFT)
+        .sendKeys('l')
+        .keyUp(Key.SHIFT)
+        .keyUp(Key.ALT)
+        .perform();
+    } finally {
+      await driver.setContext(firefox.Context.CONTENT);
+    }
+
+    await expect
+      .poll(readClipboard)
+      .toBe(
+        [
+          "getByTestId('submit-btn'); // submitBtn",
+          "getByRole('textbox', { name: 'Email Address' }); // emailAddressInput",
+        ].join('\n'),
+      );
+    await expect
+      .poll(() => driver.findElement(By.id('pickwright-toast')).getText())
+      .toMatch(/saved 2 locators/i);
+    await expect
+      .poll(() => inSidebar<string>('return doc.body.textContent'))
+      .toContain('Copied 2 locators');
+  });
+
+  test('a pick on an http page is copied and saved', async ({ serverUrl }) => {
+    await driver.get(`${serverUrl.replace('127.0.0.1', 'insecure.test')}/tests/test-page.html`);
+    expect(await driver.executeScript('return typeof navigator.clipboard')).toBe('undefined');
+    await openSidebarFromToolbar();
+    await inBrowserUi(`return navigator.clipboard.writeText('not copied yet')`);
+    await clickSidebarButton('Pick element');
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(1);
+    await driver.findElement(By.id('testid-button')).click();
+
+    await expect
+      .poll(() => inBrowserUi<string>('return navigator.clipboard.readText()'))
+      .toBe("getByTestId('submit-btn')");
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(0);
+    await expect
+      .poll(() => inSidebar<number>(`return doc.querySelectorAll('.history .row-locator').length`))
+      .toBe(1);
   });
 
   test('Escape with focus in the sidebar stops picking', async () => {

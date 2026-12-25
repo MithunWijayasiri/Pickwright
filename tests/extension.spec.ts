@@ -671,6 +671,72 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
+  test('a pick on an http page is copied and saved', async ({
+    extensionContext,
+    extensionId,
+    serverUrl,
+  }) => {
+    await page.goto(`${serverUrl.replace('127.0.0.1', 'insecure.test')}/tests/test-page.html`);
+    expect(await page.evaluate(() => typeof navigator.clipboard)).toBe('undefined');
+    const panel = await extensionContext.newPage();
+    try {
+      await panel.goto(`chrome-extension://${extensionId}/popup.html`);
+      await panel.evaluate(() => navigator.clipboard.writeText('not copied yet'));
+      await page.bringToFront();
+      await toggleActiveTabPicker(extensionContext);
+      await expect(page.locator('#pickwright-highlight')).toBeAttached();
+
+      await page.locator('#testid-button').click();
+      await expect(page.locator('#pickwright-toast')).toContainText('Copied');
+      await expect(page.locator('#pickwright-highlight')).toBeHidden();
+      expect(await panel.evaluate(() => navigator.clipboard.readText())).toBe(
+        "getByTestId('submit-btn')",
+      );
+      await expect(panel.locator('.history .row-locator').first()).toHaveText(
+        "getByTestId('submit-btn')",
+      );
+    } finally {
+      await panel.close();
+    }
+  });
+
+  test('side panel copies the list when the page cannot on a shortcut stop', async ({
+    extensionContext,
+    extensionId,
+    serverUrl,
+  }) => {
+    // Playwright pages always report focus, so an http page without a recent click stands in
+    // for the unfocused page: both of its copy methods fail too.
+    await page.goto(`${serverUrl.replace('127.0.0.1', 'insecure.test')}/tests/test-page.html`);
+    const panel = await extensionContext.newPage();
+    try {
+      await panel.goto(`chrome-extension://${extensionId}/popup.html?panel=1`);
+      await panel.evaluate(() => navigator.clipboard.writeText('not copied yet'));
+      await page.bringToFront();
+      await panel.getByRole('button', { name: 'Pick multiple' }).click();
+      await expect(page.locator('#pickwright-highlight')).toBeAttached();
+      await page.locator('#testid-button').click();
+      await page.locator('#email-field').click();
+      await expect(panel.locator('.group-title').first()).toHaveText('2 locators');
+
+      // The click's user activation lasts 5 s; any page.evaluate() or expect(page) renews it.
+      await panel.waitForTimeout(5500);
+      await toggleActiveTabPicker(extensionContext);
+
+      await expect(panel.getByText('Copied 2 locators')).toBeVisible();
+      await expect(page.locator('#pickwright-toast')).toContainText('Saved 2 locators');
+      const clipboard = await panel.evaluate(() => navigator.clipboard.readText());
+      expect(clipboard.replace(/\r\n/g, '\n')).toBe(
+        [
+          "getByTestId('submit-btn'); // submitBtn",
+          "getByRole('textbox', { name: 'Email Address' }); // emailAddressInput",
+        ].join('\n'),
+      );
+    } finally {
+      await panel.close();
+    }
+  });
+
   test('double Escape in side panel stops picking without re-activating it', async ({
     extensionContext,
     extensionId,

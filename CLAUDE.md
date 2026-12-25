@@ -65,7 +65,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - `historyMode: off` is enforced only in `storage.ts` (`addToHistory` / `addToGroup`).
 - Multi-pick session = one `GroupEntry` = one `MAX_HISTORY` slot.
 - `sessionId` is not `crypto.randomUUID`: secure-context only, content also runs on http pages.
-- Multi-pick copies on stop, not per pick. Page-side stop → content copies. Popup Stop → popup copies `copyText` from the response, because the page lacks focus.
+- Multi-pick copies on stop, not per pick. Page-side stop → content copies; when that fails (focus is in the panel) → `COPY_REQUESTED` broadcast, panel copies. Popup Stop → popup copies `copyText` from the response, because the page lacks focus.
 - Settings: `chrome.storage.local` (`shared/settings.ts`). Theme + history collapse: popup `localStorage`, unavailable in the background worker.
 
 ### Picker

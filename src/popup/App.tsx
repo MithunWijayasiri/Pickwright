@@ -217,15 +217,14 @@ const App = () => {
     });
 
     const listener = (message: Message, sender: chrome.runtime.MessageSender) => {
-      if (message.type === MESSAGE_TYPES.PICKER_DEACTIVATED) {
-        const targetWindowId = getTargetWindowId();
-        if (
-          isPanel &&
-          sender.tab?.windowId !== undefined &&
-          sender.tab.windowId !== targetWindowId
-        ) {
-          return;
-        }
+      const fromOtherWindow =
+        isPanel &&
+        sender.tab?.windowId !== undefined &&
+        sender.tab.windowId !== getTargetWindowId();
+      if (message.type === MESSAGE_TYPES.COPY_REQUESTED && !fromOtherWindow) {
+        void copyList(message.copyText);
+      }
+      if (message.type === MESSAGE_TYPES.PICKER_DEACTIVATED && !fromOtherWindow) {
         // A sync still in flight may carry the state from before the deactivation.
         latestSyncId.current++;
         setPickerActive(false);
@@ -277,8 +276,10 @@ const App = () => {
 
   const stopMultiPick = async () => {
     const response = await sendCommand(MESSAGE_TYPES.MULTI_PICK_STOP, getTargetWindowId());
-    const copyText = response?.copyText;
-    if (!copyText) return;
+    if (response?.copyText) await copyList(response.copyText);
+  };
+
+  const copyList = async (copyText: string) => {
     try {
       await navigator.clipboard.writeText(copyText);
     } catch {
