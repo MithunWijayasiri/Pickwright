@@ -13,6 +13,7 @@ Changing structure, build, deploy or design system → update this file in the s
 - `base` comes from `SITE_BASE`: Pages workflow sets `/Pickwright`, Vercel (Root Directory `sites`) leaves it unset → `/`. Asset and internal links start with `BASE` (`src/base.ts`). Hard-coded `/assets/...` breaks only the Pages build. Section links are `${BASE}/#id`, so they also work from `/changelog/`.
 - Canonical and `og:url` = constant `https://mithunwijayasiri.github.io/Pickwright/` + the page's `path` prop (`Base.astro`), on both hosts. New page → pass `path` with a trailing slash, or it canonicalizes to the home page.
 - Public assets: `sites/public/assets/`, incl. README banner. `og.png` URL must stay `/assets/og.png` (store listings link it).
+- Node minimum = `engines.node` in `sites/package.json`. Astro bump → match it to Astro's own `engines.node`.
 - `compressHTML: true` in `astro.config.mjs` keeps spaces between inline elements; Astro 7 default joins words.
 - `overrides` in `sites/package.json` force patched `css-select` / `css-what` under `svgo`. Remove once `svgo` itself depends on patched versions.
 
