@@ -1,13 +1,22 @@
 ---
+import Coffee from '@tabler/icons/outline/coffee.svg';
+import Menu from '@tabler/icons/outline/menu-2.svg';
+import Moon from '@tabler/icons/outline/moon.svg';
+import Sun from '@tabler/icons/outline/sun.svg';
+import X from '@tabler/icons/outline/x.svg';
+import { Badge } from '@/components/starwind/badge';
+import { Button } from '@/components/starwind/button';
 import { BASE } from '../base';
+import { releases } from '../data/changelog';
 
 const REPO = 'https://github.com/MithunWijayasiri/Pickwright';
 const links = [
-  { href: `${BASE}/#ranking`, label: 'How it chooses' },
   { href: `${BASE}/#features`, label: 'Features' },
   { href: `${BASE}/#compare`, label: 'Compare' },
   { href: REPO, label: 'GitHub' },
 ];
+const changelog = `${BASE}/changelog/`;
+const onChangelog = Astro.url.pathname.replace(/\/?$/, '/') === changelog;
 ---
 
 <header class="nav" id="nav">
@@ -16,38 +25,38 @@ const links = [
 
     <div class="menu" id="nav-menu">
       <ul class="links" role="list">
+        <li>
+          <Badge class="log" href={changelog} tone="primary" appearance="outline" aria-current={onChangelog ? 'page' : undefined}>
+            <span class="log-version">{releases[0].version}</span> Changelog
+          </Badge>
+        </li>
         {
           links.map((l) => (
             <li>
-              <a href={l.href}>{l.label}</a>
+              <a class="link" href={l.href}>
+                {l.label}
+              </a>
             </li>
           ))
         }
       </ul>
       <div class="actions">
-        <a class="btn kofi" href="https://ko-fi.com/mithunwijayasiri" target="_blank" rel="noopener">Ko-fi</a>
-        <a class="btn btn-accent cta" href={`${BASE}/#install`}>Add to browser</a>
+        <Button class="kofi" variant="outline" size="sm" href="https://ko-fi.com/mithunwijayasiri" target="_blank" rel="noopener">
+          <Coffee aria-hidden="true" />Ko-fi
+        </Button>
+        <Button class="cta" variant="primary" size="sm" href={`${BASE}/#install`}>Add to browser</Button>
       </div>
     </div>
 
-    <button class="icon-btn theme" id="theme-toggle" type="button" aria-label="Switch to light theme">
-      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="4"></circle>
-        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
-      </svg>
-      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
-      </svg>
-    </button>
+    <Button class="theme" variant="ghost" size="icon-sm" id="theme-toggle" aria-label="Switch to light theme">
+      <Sun class="sun size-4.5" aria-hidden="true" />
+      <Moon class="moon size-4.5" aria-hidden="true" />
+    </Button>
 
-    <button class="icon-btn menu-btn" id="nav-menu-btn" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu">
-      <svg class="i-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-        <path d="M4 7h16M4 12h16M4 17h16"></path>
-      </svg>
-      <svg class="i-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-        <path d="M6 6l12 12M18 6L6 18"></path>
-      </svg>
-    </button>
+    <Button class="menu-btn" variant="outline" size="icon-sm" id="nav-menu-btn" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu">
+      <Menu class="i-open size-4.5" aria-hidden="true" />
+      <X class="i-close size-4.5" aria-hidden="true" />
+    </Button>
   </div>
 </header>
 
@@ -65,13 +74,24 @@ const links = [
   }
 
   syncThemeLabel();
-  themeBtn.addEventListener('click', () => {
+  function switchTheme() {
     const next = root.dataset.theme === 'light' ? 'dark' : 'light';
     root.dataset.theme = next;
     try {
       localStorage.setItem('pw-theme', next);
     } catch {}
     syncThemeLabel();
+  }
+
+  themeBtn.addEventListener('click', () => {
+    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      switchTheme();
+      return;
+    }
+    const r = themeBtn.getBoundingClientRect();
+    root.style.setProperty('--tx', `${r.left + r.width / 2}px`);
+    root.style.setProperty('--ty', `${r.top + r.height / 2}px`);
+    document.startViewTransition(switchTheme);
   });
 
   function setMenu(open: boolean) {
@@ -97,7 +117,7 @@ const links = [
     if (!nav.contains(e.target as Node)) setMenu(false);
   });
 
-  window.matchMedia('(min-width: 861px)').addEventListener('change', (e) => {
+  window.matchMedia('(min-width: 921px)').addEventListener('change', (e) => {
     if (e.matches) setMenu(false);
   });
 </script>
@@ -112,7 +132,6 @@ const links = [
     height: var(--nav-h);
     background: var(--nav-bg);
     backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border);
   }
 
@@ -130,7 +149,7 @@ const links = [
   }
 
   .brand em {
-    color: var(--accent);
+    color: var(--primary);
     font-style: normal;
   }
 
@@ -143,20 +162,78 @@ const links = [
   .links {
     order: 1;
     display: flex;
+    align-items: center;
     gap: 1.75rem;
-    list-style: none;
-    margin: 0 auto 0 calc(2.5rem - 10px);
+    margin: 0 auto 0 calc(2.25rem - 10px);
     font-family: var(--mono);
     font-size: 14px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
-  .links a {
-    transition: color 0.15s;
+  .link {
+    padding-block: 4px;
+    background: linear-gradient(var(--primary), var(--primary)) no-repeat 0 100% / 0 2px;
+    transition:
+      color 0.15s,
+      background-size 0.25s var(--ease-out);
   }
 
-  .links a:hover {
-    color: var(--text);
+  .link:hover {
+    background-size: 100% 2px;
+    color: var(--foreground);
+  }
+
+  /* The one filled, rounded item in the bar, so new releases stand out from the plain links. */
+  .log {
+    position: relative;
+    overflow: hidden;
+    height: 30px;
+    padding: 0 13px 0 4px;
+    border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+    background: var(--primary-soft);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--primary);
+  }
+
+  .log:hover,
+  .log[aria-current] {
+    border-color: var(--primary);
+  }
+
+  .log-version {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--primary);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--primary-foreground);
+  }
+
+  .log::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--foreground) 32%, transparent) 50%, transparent 65%);
+    transform: translateX(-100%);
+    animation: log-sheen 0.9s ease-out 1.2s;
+  }
+
+  .log:hover::after {
+    animation: log-sheen-hover 0.9s ease-out;
+  }
+
+  /* Two names, because a repeated name would not restart on hover. */
+  @keyframes log-sheen {
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes log-sheen-hover {
+    to {
+      transform: translateX(100%);
+    }
   }
 
   .theme {
@@ -171,37 +248,23 @@ const links = [
 
   .kofi:hover {
     background: var(--kofi);
-    color: #fff;
+    color: var(--background);
+  }
+
+  .kofi :global(svg) {
+    transition: rotate 0.3s var(--ease-out);
+  }
+
+  .kofi:hover :global(svg) {
+    rotate: -14deg;
   }
 
   .cta {
     order: 4;
   }
 
-  .kofi,
-  .cta {
-    min-height: 36px;
-    padding: 0 14px;
-    font-size: 13px;
-  }
-
-  .icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--border2);
-    border-radius: var(--radius-sm);
-    color: var(--muted);
-    transition:
-      color 0.15s,
-      border-color 0.15s;
-  }
-
-  .icon-btn:hover {
-    color: var(--text);
-    border-color: var(--accent);
+  .theme {
+    color: var(--muted-foreground);
   }
 
   .moon,
@@ -218,7 +281,7 @@ const links = [
     display: block;
   }
 
-  @media (max-width: 860px) {
+  @media (max-width: 920px) {
     .brand {
       margin-right: auto;
     }
@@ -244,14 +307,20 @@ const links = [
       display: none;
       flex-direction: column;
       padding: 0.5rem var(--gutter) 1.25rem;
-      background: var(--nav-bg);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: var(--background);
       border-bottom: 1px solid var(--border);
     }
 
     .menu.open {
       display: flex;
+      animation: menu-in 0.25s var(--ease-out);
+    }
+
+    @keyframes menu-in {
+      from {
+        opacity: 0;
+        transform: translateY(-8px);
+      }
     }
 
     .links {
@@ -262,11 +331,19 @@ const links = [
       font-size: 15px;
     }
 
-    .links a {
+    .links {
+      align-items: stretch;
+    }
+
+    .log {
+      margin-block: 0.75rem;
+    }
+
+    .link {
       display: flex;
       align-items: center;
       min-height: 44px;
-      border-bottom: 1px solid var(--border);
+      border-top: 1px solid var(--border);
     }
 
     .actions {
@@ -279,7 +356,7 @@ const links = [
     .cta {
       order: 0;
       flex: 1;
-      min-height: 44px;
+      height: 44px;
     }
   }
 </style>

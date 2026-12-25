@@ -62,14 +62,25 @@ const gradient = `ff-grad-${id}`;
     gap: 11px;
     min-height: 56px;
     padding: 10px 20px 10px 16px;
-    background: var(--bg3);
-    border: 1px solid var(--border2);
+    background: var(--secondary);
+    border: 1px solid var(--input);
     border-radius: var(--radius);
-    transition: border-color 0.15s;
+    transition:
+      border-color 0.15s,
+      translate 0.2s var(--ease-out);
   }
 
   .badge:hover {
-    border-color: var(--accent);
+    border-color: var(--primary);
+    translate: 0 -2px;
+  }
+
+  .badge svg {
+    transition: rotate 0.5s var(--ease-out);
+  }
+
+  .badge:hover svg {
+    rotate: 60deg;
   }
 
   .txt {
@@ -81,7 +92,7 @@ const gradient = `ff-grad-${id}`;
   .kicker {
     font-family: var(--mono);
     font-size: 12px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
   .store {

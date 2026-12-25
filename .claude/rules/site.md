@@ -18,20 +18,26 @@ Changing structure, build, deploy or design system → update this file in the s
 
 ## Changelog
 
-- `src/data/changelog/v<version>.md`: one hand-written file per release, from v1.0.3 (first store release). `src/pages/changelog.astro` sorts them by version, shows the latest 3 in full and collapses the rest.
+- `src/data/changelog/v<version>.md`: one hand-written file per release, from v1.0.3 (first store release). `src/pages/changelog.astro` shows the latest 3 in full and collapses the rest. `src/data/changelog.ts` sorts them; the newest version also fills the header's Changelog pill.
 - After a release: add the file with `date: September 30, 2026` style frontmatter + user-facing notes from the published GitHub release. Heading and release link are generated.
 
 ## Design
 
-- Tokens, type scale and shared classes live in `src/styles/global.css`. Components use tokens, never raw colors.
+- UI components: Starwind UI (Astro, Tailwind v4) in `src/components/starwind/`, copied in, then edited. Add: `npx starwind@latest add <name>`, pin new dependencies to exact versions. Unused component → delete.
+- Tokens, type scale and shared classes live in `src/styles/global.css`, under Starwind's token names (`--primary` = brand green, `--muted` = a background). Components use tokens, never raw colors.
+- Base and shared styles stay inside `@layer`: unlayered rules beat every Tailwind utility on Starwind components. Scoped `<style>` blocks are unlayered → override Starwind on purpose.
+- Astro passes its style scope into Starwind components → scoped class named like a utility (`.grid`) also hits their internals.
+- Section titles use `PickHeading`, which shows its own locator on hover.
 - Content width = `.wrap`. Nothing full-bleed except section borders/backgrounds.
-- No uppercase labels, no `·` meta strings, no `→` on links, no scroll-reveal or counters. Numbers only for true sequences (install steps, strategy rank).
+- No uppercase labels, no `·` meta strings, no `→` on links, no scroll-reveal or counters. Motion shows the product working or answers an action, and has a `prefers-reduced-motion` path (JS animations check it themselves). Numbers only for true sequences (install steps, strategy rank).
 - `is:global` component styles leak by class name → prefix them per component (`demo-*`, `pp-*`).
 
 ## Demo
 
-- Hero demo = fake page + one result bar. Picking only, no popup/history/multi-pick; keep it that small.
+- Hero demo = fake page + test file + one result bar. Picking only, no popup/history/multi-pick; keep it that small.
+- Demo plays itself while on screen until visitor hovers, focuses, clicks or pauses. Pick must never change page height, or the page jumps on its own.
+- Compare section runs both locators against its live mini page (`src/scripts/compare.ts`); never script the outcome.
 - `src/data/demo.ts` mirrors the engine's `SCORE` order (`src/locator-engine/playwright-port.ts`).
-- Ranking section shows `GROUPS` (consecutive rank ranges), never every tier. New tier → add its rank to a group.
+- Ranking section has one tab per demo element, kept in sync with the hero pick. It shows `GROUPS` (consecutive rank ranges), never every tier. New tier → add its rank to a group.
 - New demo element → add it to a test in `src/scripts/spec.ts` `TESTS`; an element without one throws. Each test stays short and realistic.
 - Demo locators have no `page.` prefix, same as the extension.

@@ -1,68 +1,78 @@
 ---
-import StoreBadges from './StoreBadges.astro';
 import Demo from './Demo.astro';
+import PickHeading from './PickHeading.astro';
+import StoreBadges from './StoreBadges.astro';
 ---
 
 <section id="top" class="hero">
-  <div class="wrap grid">
-    <div class="copy">
-      <h1 class="rise" style="--i: 0">Pick the right locator.</h1>
-      <p class="lede rise" style="--i: 1">
-        Click any element on a page and get the Playwright locator to paste. Test IDs, roles and text come first; CSS only when
-        nothing better exists.
-      </p>
-      <div class="store rise" style="--i: 2">
-        <StoreBadges id="hero" />
+  <div class="wrap">
+    <div class="intro">
+      <div class="title rise" style="--i: 0">
+        <PickHeading as="h1" text="Pick the right locator." />
       </div>
-      <p class="small note rise" style="--i: 3">
-        Free and open source under MIT. Works in Chrome, Edge and Firefox 140+.
-        <a href="https://github.com/MithunWijayasiri/Pickwright/releases" target="_blank" rel="noopener">Download a build from GitHub Releases</a>
-      </p>
+      <div class="copy">
+        <p class="lede rise" style="--i: 1">
+          Click any element on a page and get the Playwright locator to paste. Test IDs, roles and text come first; CSS only when
+          nothing better exists.
+        </p>
+        <div class="store rise" style="--i: 2">
+          <StoreBadges id="hero" />
+        </div>
+        <p class="small note rise" style="--i: 3">
+          Free and open source under MIT. Works in Chrome, Edge and Firefox 140+.
+          <a href="https://github.com/MithunWijayasiri/Pickwright/releases" target="_blank" rel="noopener">Download a build from GitHub Releases</a>
+        </p>
+      </div>
     </div>
-    <div class="demo-col rise" style="--i: 4">
+    <div class="rise" style="--i: 4">
       <Demo />
-      <p class="small caption">This is a working demo. Hover and click anything in the page.</p>
+      <p class="small caption">This is a working demo. Move into the page and click anything to take over.</p>
     </div>
   </div>
 </section>
 
 <style>
   .hero {
-    padding-top: calc(var(--nav-h) + clamp(3rem, 7vw, 6rem));
+    padding-top: calc(var(--nav-h) + clamp(2.25rem, 4vw, 3.25rem));
     padding-bottom: var(--section-y);
   }
 
-  .grid {
+  .intro {
     display: grid;
-    gap: clamp(2.5rem, 5vw, 4.5rem);
-    align-items: center;
+    gap: 1.75rem clamp(2.5rem, 5vw, 4.5rem);
+    align-items: end;
+    margin-bottom: 2.5rem;
   }
 
   @media (min-width: 1024px) {
-    .grid {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    .intro {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
     }
   }
 
-  h1 {
-    max-width: 10ch;
+  .title :global(h1) {
+    max-width: 15ch;
   }
 
-  .lede {
-    margin-top: 1.5rem;
+  .copy {
+    min-width: 0;
+  }
+
+  .copy .lede {
+    max-width: 46ch;
+    font-size: clamp(1.1rem, 1rem + 0.4vw, 1.25rem);
   }
 
   .store {
-    margin-top: 2rem;
+    margin-top: 1.5rem;
   }
 
   .note {
-    margin-top: 1.25rem;
-    max-width: 44ch;
+    margin-top: 1rem;
+    max-width: 52ch;
   }
 
   .note a {
-    color: var(--muted);
     text-decoration: underline;
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
@@ -70,15 +80,10 @@ import Demo from './Demo.astro';
   }
 
   .note a:hover {
-    color: var(--text);
+    color: var(--foreground);
   }
 
   .caption {
     margin-top: 1rem;
-  }
-
-  .demo-col,
-  .copy {
-    min-width: 0;
   }
 </style>

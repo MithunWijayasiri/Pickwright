@@ -1,0 +1,10 @@
+---
+interface Props {
+  as: 'h1' | 'h2';
+  text: string;
+  class?: string;
+}
+const { as: Tag, text, class: className } = Astro.props;
+---
+
+<Tag class:list={['pickable', className]} data-loc={`getByRole('heading', { name: '${text}' })`}>{text}</Tag>

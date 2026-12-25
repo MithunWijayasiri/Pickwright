@@ -1,5 +1,7 @@
 ---
+import { Button } from '@/components/starwind/button';
 import { highlight } from '../scripts/spec';
+import PickHeading from './PickHeading.astro';
 
 const rows = [
   {
@@ -33,19 +35,40 @@ const rows = [
 <section id="compare" class="section">
   <div class="wrap">
     <div class="section-head">
-      <h2>Why not copy the selector from DevTools?</h2>
-      <p>DevTools copies a path through the DOM. It works until the layout changes. Pickwright gives you the locator Playwright recommends.</p>
+      <PickHeading as="h2" text="Why not copy the selector from DevTools?" />
+      <p>DevTools copies a path through the DOM. It works until the layout changes. Pickwright gives you the locator Playwright recommends. Change this page and see which one still finds the Sign in button.</p>
     </div>
 
-    <div class="pair">
-      <figure class="devtools">
-        <figcaption class="small">DevTools: Copy selector</figcaption>
-        <div class="code"><div class="code-body">{'#root > div > main > form > button:nth-child(4)'}</div></div>
-      </figure>
-      <figure class="pickwright">
-        <figcaption class="small">Pickwright</figcaption>
-        <div class="code"><div class="code-body" set:html={highlight("getByRole('button', { name: 'Sign in' })")} /></div>
-      </figure>
+    <div class="stage">
+      <div class="left">
+        <div class="changes">
+          <Button variant="outline" size="sm" id="cmp-remember" aria-pressed="false">Add a Remember me row</Button>
+          <Button variant="outline" size="sm" id="cmp-swap" aria-pressed="false">Swap the buttons</Button>
+        </div>
+        <div class="page" id="login" inert>
+          <form>
+            <strong>Sign in</strong>
+            <div class="input">Email</div>
+            <div class="input">Password</div>
+            <button class="act" type="button" data-act="signin">Sign in</button>
+            <button class="act" type="button" data-act="sso">Continue with SSO</button>
+          </form>
+          <template id="cmp-row"><div class="check">Remember me</div></template>
+        </div>
+      </div>
+
+      <div class="results" aria-live="polite">
+        <figure class="result" id="cmp-devtools" data-ok="true">
+          <figcaption class="small"><span class="swatch dashed"></span>DevTools: Copy selector</figcaption>
+          <div class="code"><div class="code-body">{'#login > form > button:nth-child(4)'}</div></div>
+          <p class="found">Finds Sign in</p>
+        </figure>
+        <figure class="result" id="cmp-pickwright" data-ok="true">
+          <figcaption class="small"><span class="swatch"></span>Pickwright</figcaption>
+          <div class="code"><div class="code-body" set:html={highlight("getByRole('button', { name: 'Sign in' })")} /></div>
+          <p class="found">Finds Sign in</p>
+        </figure>
+      </div>
     </div>
 
     <table>
@@ -71,33 +94,173 @@ const rows = [
   </div>
 </section>
 
+<script>
+  import '../scripts/compare';
+</script>
+
 <style>
-  .pair {
+  .stage {
     display: grid;
-    gap: 1rem;
-    margin-bottom: 2.5rem;
+    gap: 2rem clamp(2rem, 4vw, 3.5rem);
+    align-items: center;
+    margin-bottom: 3.5rem;
   }
 
-  @media (min-width: 760px) {
-    .pair {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (min-width: 860px) {
+    .stage {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     }
   }
 
-  figure {
+  .left,
+  .result {
+    min-width: 0;
+  }
+
+  .changes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+  }
+
+  .changes :global([aria-pressed='true']) {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .page {
+    display: grid;
+    place-items: center;
+    /* Fits the form with the extra row, so adding it never moves the page. */
+    min-height: 25rem;
+    padding: 1.5rem;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+  }
+
+  form {
+    display: grid;
+    gap: 0.9rem;
+    width: min(280px, 100%);
+    font-family: var(--mono);
+    font-size: 14px;
+  }
+
+  strong {
+    font-size: 18px;
+  }
+
+  .input,
+  .act {
+    display: flex;
+    align-items: center;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-sm);
+    color: var(--muted-foreground);
+  }
+
+  .act {
+    position: relative;
+    justify-content: center;
+    background: var(--secondary);
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--muted-foreground);
+  }
+
+  .check::before {
+    content: '';
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--input);
+    border-radius: 3px;
+  }
+
+  /* Outline of what each locator finds */
+  .act::before,
+  .act::after {
+    content: '';
+    position: absolute;
+    border-radius: 5px;
+    opacity: 0;
+    transition: opacity 0.2s 0.2s;
+  }
+
+  .act::before {
+    inset: -4px;
+    border: 2px solid var(--primary);
+  }
+
+  .act::after {
+    inset: -8px;
+    border: 2px dashed var(--error);
+  }
+
+  .act[data-pickwright]::before,
+  .act[data-devtools]::after {
+    opacity: 1;
+  }
+
+  .results {
+    display: grid;
+    gap: 1.75rem;
     min-width: 0;
   }
 
   figcaption {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     margin-bottom: 0.5rem;
   }
 
-  .devtools .code-body {
-    color: var(--muted);
+  .swatch {
+    width: 16px;
+    height: 12px;
+    border: 2px solid var(--primary);
+    border-radius: 3px;
   }
 
-  .pickwright .code {
-    border-color: var(--accent);
+  .swatch.dashed {
+    border: 2px dashed var(--error);
+  }
+
+  .result .code {
+    transition:
+      border-color 0.25s,
+      background-color 0.25s;
+  }
+
+  .result[data-ok='true'] .code {
+    border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  }
+
+  .result[data-ok='false'] .code {
+    border-color: var(--error);
+    background: var(--error-soft);
+  }
+
+  .found {
+    margin-top: 0.5rem;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--primary);
+  }
+
+  .result[data-ok='false'] .found {
+    color: var(--error);
   }
 
   table {
@@ -111,11 +274,11 @@ const rows = [
     font-family: var(--mono);
     font-size: 13px;
     font-weight: 400;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
   thead th.pw {
-    color: var(--accent);
+    color: var(--primary);
   }
 
   tbody tr {
@@ -137,16 +300,16 @@ const rows = [
     font-family: var(--mono);
     font-size: 14px;
     font-weight: 700;
-    color: var(--text);
+    color: var(--foreground);
   }
 
   td {
     font-size: 15.5px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
   td.pw {
-    color: var(--text);
+    color: var(--foreground);
   }
 
   @media (max-width: 640px) {
