@@ -69,7 +69,7 @@ Page is `tests/test-page.html`. Side panel is the only surface: toolbar popup an
 - `test Chrome window lost focus` / `click target is not the test Chrome window` → user is on the PC. Rerun once; again → tell the user and wait.
 - `clipboard holds more than plain text` → run refuses, because it could not restore the listed formats (browser and editor copies often carry HTML). Ask the user to copy plain text first, e.g. from Notepad.
 - `is not built`, `timeout: extension` → build missing or broken. Build, rerun.
-- Never kill a Chrome run: its cleanup restores the user's clipboard. It stops itself after 60 s; Ctrl+C also cleans up.
+- Never kill a Chrome run: its cleanup restores the user's clipboard. The scenario is cut off after 60 s, then cleanup runs; wait for exit. Ctrl+C also cleans up.
 - `clipboard was not restored` → tell the user their copied text is lost.
 
 New regression found → add an E2E in `tests/` too; scenarios are not run by CI.

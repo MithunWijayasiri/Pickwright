@@ -21,11 +21,10 @@ const extensionId = [
   .map((c) => String.fromCharCode(97 + parseInt(c, 16)))
   .join('');
 
-/** Settles with reply, or rejects when closed rejects or no reply comes in time. */
-const bounded = (reply, closed, label) =>
+/** Settles with the first of promises, or rejects when none settles in time. */
+const bounded = (label, ...promises) =>
   Promise.race([
-    reply,
-    closed,
+    ...promises,
     new Promise((_, reject) => {
       setTimeout(() => reject(new Error(`timeout: ${label}`)), REPLY_TIMEOUT_MS).unref();
     }),
@@ -45,6 +44,7 @@ function startOsInput() {
     ps.once('close', () => reject(new Error('OS input process exited')));
   });
   closed.catch(() => {});
+  const exited = new Promise((resolve) => ps.once('close', resolve));
   // A timed-out command keeps its slot, so its late reply cannot answer the next one.
   const waiting = [];
   readline.createInterface({ input: ps.stdout }).on('line', (line) => waiting.shift()?.(line));
@@ -52,19 +52,21 @@ function startOsInput() {
   return {
     send: async (command) => {
       const reply = await bounded(
+        `OS input ${command.split(' ')[0]}`,
         new Promise((resolve) => {
           waiting.push(resolve);
           ps.stdin.write(`${command}\n`);
         }),
         closed,
-        `OS input ${command.split(' ')[0]}`,
       );
       if (reply.startsWith('ERR ')) throw new Error(`OS input: ${reply.slice(4)}`);
       return reply;
     },
     stop: async () => {
+      // Blocks further commands, and ends the script even if kill() fails.
+      ps.stdin.end();
       ps.kill();
-      await closed.catch(() => {});
+      await bounded('OS input exit', exited);
     },
   };
 }
@@ -87,12 +89,12 @@ async function connect(target) {
   };
   const send = (method, params = {}) =>
     bounded(
+      method,
       new Promise((resolve) => {
         waiting.set(++id, resolve);
         ws.send(JSON.stringify({ id, method, params }));
       }),
       closed,
-      method,
     );
   const evaluate = async (expression) => {
     const { result, error } = await send('Runtime.evaluate', {
@@ -101,8 +103,8 @@ async function connect(target) {
       awaitPromise: true,
     });
     if (error || result.exceptionDetails) {
-      const exception = result?.exceptionDetails.exception;
-      throw new Error(error?.message ?? exception.description ?? exception.value);
+      const { exception, text } = result?.exceptionDetails ?? {};
+      throw new Error(error?.message ?? exception?.description ?? exception?.value ?? text);
     }
     return result.result.value;
   };
@@ -150,11 +152,14 @@ module.exports = async function launchChrome(startUrl) {
     chrome.kill();
     await exited.catch(() => {});
     // A timed-out scenario keeps running. Without its process it cannot write after the restore.
-    await input.stop();
+    await cleanup('OS input did not stop', input.stop);
     await cleanup('clipboard was not restored', async () => {
       const restore = startOsInput();
-      await restore.send(`set ${encode(savedClipboard)}`);
-      await restore.stop();
+      try {
+        await restore.send(`set ${encode(savedClipboard)}`);
+      } finally {
+        await restore.stop();
+      }
     });
     await cleanup('profile was not deleted', () =>
       fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
