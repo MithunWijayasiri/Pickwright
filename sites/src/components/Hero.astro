@@ -26,7 +26,9 @@ import StoreBadges from './StoreBadges.astro';
     </div>
     <div class="rise" style="--i: 4">
       <Demo />
-      <p class="small caption">This is a working demo. Move into the page and click anything to take over.</p>
+      <p class="small caption">This is a working demo. Move into the page and click anything to take over. Curious how it decides?
+        <a href="https://github.com/MithunWijayasiri/Pickwright/blob/master/docs/build-from-source.md#generated-locator-priority" target="_blank" rel="noopener">See the full priority table</a>.
+      </p>
     </div>
   </div>
 </section>
@@ -72,14 +74,16 @@ import StoreBadges from './StoreBadges.astro';
     max-width: 52ch;
   }
 
-  .note a {
+  .note a,
+  .caption a {
     text-decoration: underline;
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
     transition: color 0.15s;
   }
 
-  .note a:hover {
+  .note a:hover,
+  .caption a:hover {
     color: var(--foreground);
   }
 

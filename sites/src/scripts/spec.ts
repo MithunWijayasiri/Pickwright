@@ -1,4 +1,4 @@
-import { getElement, winnerOf } from '../data/demo';
+import { getElement } from '../data/demo';
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -30,11 +30,10 @@ const TESTS = [
 // Prettier's breaks at a 58-column print width, so every line plus the diff gutter fits the panel.
 function step(key: string): string[] {
   const el = getElement(key);
-  const loc = winnerOf(el).locator;
   const [single, broken] =
     el.action === 'expect'
-      ? [`await expect(page.${loc}).toBeVisible();`, ['await expect(', `  page.${loc},`, ').toBeVisible();']]
-      : [`await page.${loc}${el.action};`, ['await page', `  .${loc}`, `  ${el.action};`]];
+      ? [`await expect(page.${el.locator}).toBeVisible();`, ['await expect(', `  page.${el.locator},`, ').toBeVisible();']]
+      : [`await page.${el.locator}${el.action};`, ['await page', `  .${el.locator}`, `  ${el.action};`]];
   return (single.length + 2 <= 58 ? [single] : broken).map((l) => `  ${l}`);
 }
 

@@ -1,5 +1,4 @@
-import { createTabs } from '@starwind-ui/runtime/tabs';
-import { getElement, winnerOf } from '../data/demo';
+import { getElement } from '../data/demo';
 import { buildSpec } from './spec';
 
 function must<T extends Element>(selector: string, root: ParentNode = document): T {
@@ -19,8 +18,7 @@ const playBtn = must<HTMLButtonElement>('#demo-play');
 const pickables = page.querySelectorAll<HTMLElement>('[data-key]');
 
 const outText = must<HTMLElement>('#demo-out-text');
-const outPill = must<HTMLElement>('#demo-pill');
-const outTag = must<HTMLElement>('#demo-tag');
+const outReason = must<HTMLElement>('#demo-reason');
 const outLoc = must<HTMLElement>('#demo-out-loc');
 const outMethod = must<HTMLElement>('#demo-method');
 const outArgs = must<HTMLElement>('#demo-args');
@@ -28,10 +26,6 @@ const copyBtn = must<HTMLButtonElement>('#demo-copy');
 const copyLabel = must<HTMLElement>('#demo-copy-label');
 const specCode = must<HTMLElement>('#spec-code');
 
-// Same instance the Tabs component creates.
-const rankTabs = createTabs(must<HTMLElement>('#rank-tabs'));
-// The tab indicator is measured before the web font changes the tab widths.
-void document.fonts.ready.then(() => rankTabs.refresh());
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let selected = 'signin';
@@ -44,18 +38,15 @@ function setCopied(copied: boolean) {
 }
 
 function render() {
-  const el = getElement(selected);
-  const win = winnerOf(el);
+  const { locator, reason } = getElement(selected);
 
   pickables.forEach((p) => p.classList.toggle('picked', p.dataset.key === selected));
 
-  const paren = win.locator.indexOf('(');
-  outPill.textContent = win.tier.pill;
-  outTag.textContent = `<${el.tag}>`;
-  outMethod.textContent = win.locator.slice(0, paren);
-  outArgs.textContent = win.locator.slice(paren);
+  const paren = locator.indexOf('(');
+  outReason.textContent = reason;
+  outMethod.textContent = locator.slice(0, paren);
+  outArgs.textContent = locator.slice(paren);
   specCode.innerHTML = buildSpec(selected);
-  rankTabs.setValue(selected, { emit: false });
 }
 
 function pick(key: string) {
@@ -91,8 +82,7 @@ function updateHighlight() {
   hl.style.width = `${r.width}px`;
   hl.style.height = `${r.height}px`;
   tipTag.textContent = el.tag;
-  const loc = winnerOf(el).locator;
-  tipLoc.textContent = loc.length > 40 ? `${loc.slice(0, 39)}…` : loc;
+  tipLoc.textContent = el.locator.length > 40 ? `${el.locator.slice(0, 39)}…` : el.locator;
   tip.toggleAttribute('data-below', top < 34);
   tip.toggleAttribute('data-end', left + tip.offsetWidth > page.clientWidth);
   hl.setAttribute('data-on', '');
@@ -209,15 +199,9 @@ page.addEventListener('keydown', (e) => {
   pick(key);
 });
 
-rankTabs.subscribe('valueChange', ({ value }) => {
-  if (value === null) return;
-  setAutoplay(false);
-  pick(value);
-});
-
 copyBtn.addEventListener('click', async () => {
   setAutoplay(false);
-  await navigator.clipboard.writeText(winnerOf(getElement(selected)).locator);
+  await navigator.clipboard.writeText(getElement(selected).locator);
   setCopied(true);
   copiedTimer = window.setTimeout(() => setCopied(false), 1500);
 });

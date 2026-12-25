@@ -20,12 +20,6 @@
       "registry": "default"
     },
     {
-      "name": "tabs",
-      "version": "2.3.0",
-      "framework": "astro",
-      "registry": "default"
-    },
-    {
       "name": "card",
       "version": "2.3.3",
       "framework": "astro",

@@ -29,7 +29,7 @@ Changing structure, build, deploy or design system → update this file in the s
 - Astro passes its style scope into Starwind components → scoped class named like a utility (`.grid`) also hits their internals.
 - Section titles use `PickHeading`, which shows its own locator on hover.
 - Content width = `.wrap`. Nothing full-bleed except section borders/backgrounds.
-- No uppercase labels, no `·` meta strings, no `→` on links, no scroll-reveal or counters. Motion shows the product working or answers an action, and has a `prefers-reduced-motion` path (JS animations check it themselves). Numbers only for true sequences (install steps, strategy rank).
+- No uppercase labels, no `·` meta strings, no `→` on links, no scroll-reveal or counters. Motion shows the product working or answers an action, and has a `prefers-reduced-motion` path (JS animations check it themselves). Numbers only for true sequences (install steps).
 - `is:global` component styles leak by class name → prefix them per component (`demo-*`, `pp-*`).
 
 ## Demo
@@ -37,7 +37,7 @@ Changing structure, build, deploy or design system → update this file in the s
 - Hero demo = fake page + test file + one result bar. Picking only, no popup/history/multi-pick; keep it that small.
 - Demo plays itself while on screen until visitor hovers, focuses, clicks or pauses. Pick must never change page height, or the page jumps on its own.
 - Compare section runs both locators against its live mini page (`src/scripts/compare.ts`); never script the outcome.
-- `src/data/demo.ts` mirrors the engine's `SCORE` order (`src/locator-engine/playwright-port.ts`).
-- Ranking section has one tab per demo element, kept in sync with the hero pick. It shows `GROUPS` (consecutive rank ranges), never every tier. New tier → add its rank to a group.
+- `src/data/demo.ts` holds the locator the engine returns per element (`SCORE` order, `src/locator-engine/playwright-port.ts`) and a plain-words reason, shown in the result bar.
+- No strategy table or tier list on the page; the hero caption links to the priority table in `docs/build-from-source.md`. Each section makes one point, or readers get lost in locators.
 - New demo element → add it to a test in `src/scripts/spec.ts` `TESTS`; an element without one throws. Each test stays short and realistic.
 - Demo locators have no `page.` prefix, same as the extension.

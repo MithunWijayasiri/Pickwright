@@ -3,7 +3,6 @@ import Check from '@tabler/icons/outline/check.svg';
 import Copy from '@tabler/icons/outline/copy.svg';
 import Pause from '@tabler/icons/outline/player-pause.svg';
 import Play from '@tabler/icons/outline/player-play.svg';
-import { Badge } from '@/components/starwind/badge';
 import { Button } from '@/components/starwind/button';
 import { buildSpec } from '../scripts/spec';
 ---
@@ -53,7 +52,7 @@ import { buildSpec } from '../scripts/spec';
 
   <div class="demo-out">
     <div class="demo-out-text" id="demo-out-text" aria-live="polite">
-      <div class="demo-out-meta"><Badge class="demo-pill" tone="primary" appearance="soft" size="sm" id="demo-pill" /><span id="demo-tag"></span></div>
+      <p class="demo-reason" id="demo-reason"></p>
       <code class="demo-out-loc" id="demo-out-loc"><span class="demo-m" id="demo-method"></span><span class="demo-a" id="demo-args"></span></code>
     </div>
     <Button class="demo-copy" variant="primary" id="demo-copy">
@@ -441,18 +440,15 @@ import { buildSpec } from '../scripts/spec';
     min-width: 0;
   }
 
-  .demo-out-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--mono);
-    font-size: 12px;
+  .demo-reason {
+    font-size: 15px;
+    line-height: 1.5;
     color: var(--muted-foreground);
   }
 
   .demo-out-loc {
     display: block;
-    margin-top: 6px;
+    margin-top: 4px;
     font-family: var(--mono);
     font-size: clamp(14px, 0.75rem + 0.4vw, 17px);
     font-weight: 700;
@@ -473,10 +469,15 @@ import { buildSpec } from '../scripts/spec';
     min-width: 7rem;
   }
 
-  @media (max-width: 640px) {
-    /* Room for a locator that wraps to two lines. */
+  @media (max-width: 720px) {
     .demo-out {
-      min-height: 6.75rem;
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    /* Room for a reason and a locator that both wrap to two lines. */
+    .demo-out-text {
+      min-height: 5.75rem;
     }
   }
 </style>
