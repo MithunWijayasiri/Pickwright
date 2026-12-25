@@ -67,7 +67,7 @@ Page is `tests/test-page.html`. Side panel is the only surface: toolbar popup an
 ## Failures
 
 - `test Chrome window lost focus` / `click target is not the test Chrome window` → user is on the PC. Rerun once; again → tell the user and wait.
-- `clipboard holds non-text content` → run refuses, because it could not restore it. Ask the user to copy some text first.
+- `clipboard holds more than plain text` → run refuses, because it could not restore the listed formats (browser and editor copies often carry HTML). Ask the user to copy plain text first, e.g. from Notepad.
 - `timeout: extension` → `dist/` missing or broken. Build, rerun.
 - Never kill a Chrome run: its cleanup restores the user's clipboard. It stops itself after 60 s.
 

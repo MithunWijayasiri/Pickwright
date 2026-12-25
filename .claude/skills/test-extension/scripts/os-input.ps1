@@ -50,6 +50,10 @@ public class U {
   [DllImport("user32.dll")] static extern bool EmptyClipboard();
   [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint format, IntPtr data);
   [DllImport("user32.dll")] static extern bool CloseClipboard();
+  [DllImport("kernel32.dll")] static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+  [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr memory);
+  [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr memory);
+  [DllImport("kernel32.dll")] static extern IntPtr GlobalFree(IntPtr memory);
   // Not Set-Clipboard: it makes this script the clipboard owner, and Chrome's next copy hangs waiting for it.
   public static void SetClipboard(string text) {
     for (int n = 0; !OpenClipboard(IntPtr.Zero); n++) {
@@ -58,7 +62,17 @@ public class U {
     }
     try {
       EmptyClipboard();
-      if (text.Length > 0 && SetClipboardData(13, Marshal.StringToHGlobalUni(text)) == IntPtr.Zero) throw new Exception("clipboard write failed");
+      if (text.Length == 0) return;
+      char[] chars = (text + "\0").ToCharArray();
+      // SetClipboardData requires movable memory (2) and owns it once it succeeds.
+      IntPtr memory = GlobalAlloc(2, (UIntPtr)(uint)(chars.Length * 2));
+      if (memory == IntPtr.Zero) throw new Exception("clipboard allocation failed");
+      Marshal.Copy(chars, 0, GlobalLock(memory), chars.Length);
+      GlobalUnlock(memory);
+      if (SetClipboardData(13, memory) == IntPtr.Zero) {
+        GlobalFree(memory);
+        throw new Exception("clipboard write failed");
+      }
     } finally { CloseClipboard(); }
   }
   public static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
@@ -105,11 +119,14 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         if ([U]::Pid([U]::GetForegroundWindow()) -ne $chromePid) { throw 'test Chrome window lost focus; rerun' }
         [U]::Keys([uint16[]]$a[1].Split(','))
       }
-      'get' {
+      'check' {
         $data = [Windows.Forms.Clipboard]::GetDataObject()
-        if ($data -and $data.GetFormats().Count -and -not [Windows.Forms.Clipboard]::ContainsText()) {
-          throw 'clipboard holds non-text content that cannot be restored'
+        if ($data) {
+          $other = $data.GetFormats($false) | Where-Object { $_ -notin 'UnicodeText', 'Text', 'OEMText', 'Locale' }
+          if ($other) { throw "clipboard holds more than plain text and cannot be restored: $($other -join ', ')" }
         }
+      }
+      'get' {
         $reply = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([Windows.Forms.Clipboard]::GetText()))
       }
       'set' {

@@ -11,6 +11,7 @@ const { ROOT, sleep, until, centerOf } = require('./lib');
 const DIST = path.join(ROOT, 'dist');
 const ALT_SHIFT_L = '18,16,76';
 const ESCAPE = '27';
+const REPLY_TIMEOUT_MS = 15_000;
 
 // Chrome derives an unpacked extension's id from its path.
 const extensionId = [
@@ -18,6 +19,16 @@ const extensionId = [
 ]
   .map((c) => String.fromCharCode(97 + parseInt(c, 16)))
   .join('');
+
+/** Settles with reply, or rejects when closed rejects or no reply comes in time. */
+const bounded = (reply, closed, label) =>
+  Promise.race([
+    reply,
+    closed,
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error(`timeout: ${label}`)), REPLY_TIMEOUT_MS).unref();
+    }),
+  ]);
 
 function startOsInput() {
   const ps = spawn('powershell', [
@@ -28,15 +39,26 @@ function startOsInput() {
     '-File',
     path.join(__dirname, 'os-input.ps1'),
   ]);
+  const closed = new Promise((_, reject) => {
+    ps.once('error', reject);
+    ps.stdin.once('error', reject);
+    ps.once('close', () => reject(new Error('OS input process exited')));
+  });
+  closed.catch(() => {});
+  // A timed-out command keeps its slot, so its late reply cannot answer the next one.
   const waiting = [];
   readline.createInterface({ input: ps.stdout }).on('line', (line) => waiting.shift()?.(line));
   ps.stderr.pipe(process.stderr);
   return {
     send: async (command) => {
-      const reply = await new Promise((resolve) => {
-        waiting.push(resolve);
-        ps.stdin.write(`${command}\n`);
-      });
+      const reply = await bounded(
+        new Promise((resolve) => {
+          waiting.push(resolve);
+          ps.stdin.write(`${command}\n`);
+        }),
+        closed,
+        `OS input ${command.split(' ')[0]}`,
+      );
       if (reply.startsWith('ERR ')) throw new Error(`OS input: ${reply.slice(4)}`);
       return reply;
     },
@@ -50,6 +72,10 @@ async function connect(target) {
     ws.onopen = resolve;
     ws.onerror = reject;
   });
+  const closed = new Promise((_, reject) => {
+    ws.onclose = () => reject(new Error(`connection closed: ${target.url}`));
+  });
+  closed.catch(() => {});
   const waiting = new Map();
   let id = 0;
   ws.onmessage = ({ data }) => {
@@ -57,10 +83,14 @@ async function connect(target) {
     waiting.get(message.id)?.(message);
   };
   const send = (method, params = {}) =>
-    new Promise((resolve) => {
-      waiting.set(++id, resolve);
-      ws.send(JSON.stringify({ id, method, params }));
-    });
+    bounded(
+      new Promise((resolve) => {
+        waiting.set(++id, resolve);
+        ws.send(JSON.stringify({ id, method, params }));
+      }),
+      closed,
+      method,
+    );
   const evaluate = async (expression) => {
     const { result, error } = await send('Runtime.evaluate', {
       expression,
@@ -81,6 +111,7 @@ module.exports = async function launchChrome(startUrl) {
   const readClipboard = async () => Buffer.from(await input.send('get'), 'base64').toString();
   let savedClipboard;
   try {
+    await input.send('check');
     savedClipboard = await readClipboard();
   } catch (error) {
     input.stop();
@@ -110,9 +141,12 @@ module.exports = async function launchChrome(startUrl) {
   const close = async () => {
     chrome.kill();
     await exited;
-    await input.send(`set ${encode(savedClipboard)}`);
-    input.stop();
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    try {
+      await input.send(`set ${encode(savedClipboard)}`);
+    } finally {
+      input.stop();
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
   };
 
   try {
@@ -149,9 +183,11 @@ module.exports = async function launchChrome(startUrl) {
     const openButton = `document.querySelector('[aria-label="Open in side panel"]')`;
     const at = await until(() => popup.evaluate(centerOf(openButton)), 'side panel button');
     await sleep(300);
-    // sidePanel.open() needs a user gesture. No await: the popup closes itself on success.
+    // sidePanel.open() needs a user gesture. Replies are ignored: the popup closes itself on success.
     for (const type of ['mousePressed', 'mouseReleased']) {
-      void popup.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+      popup
+        .send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 })
+        .catch(() => {});
     }
     const panel = await connect(await target((t) => t.url === `${popupUrl}?panel=1`, 'side panel'));
     await sleep(800);
