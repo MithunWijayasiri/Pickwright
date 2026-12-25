@@ -50,10 +50,22 @@ public class U {
   [DllImport("user32.dll")] static extern bool EmptyClipboard();
   [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint format, IntPtr data);
   [DllImport("user32.dll")] static extern bool CloseClipboard();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterClipboardFormat(string name);
   [DllImport("kernel32.dll")] static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
   [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr memory);
   [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr memory);
   [DllImport("kernel32.dll")] static extern IntPtr GlobalFree(IntPtr memory);
+  static void Put(uint format, byte[] data) {
+    // SetClipboardData requires movable memory (2) and owns it once it succeeds.
+    IntPtr memory = GlobalAlloc(2, (UIntPtr)(uint)data.Length);
+    if (memory == IntPtr.Zero) throw new Exception("clipboard allocation failed");
+    Marshal.Copy(data, 0, GlobalLock(memory), data.Length);
+    GlobalUnlock(memory);
+    if (SetClipboardData(format, memory) == IntPtr.Zero) {
+      GlobalFree(memory);
+      throw new Exception("clipboard write failed");
+    }
+  }
   // Not Set-Clipboard: it makes this script the clipboard owner, and Chrome's next copy hangs waiting for it.
   public static void SetClipboard(string text) {
     for (int n = 0; !OpenClipboard(IntPtr.Zero); n++) {
@@ -63,16 +75,9 @@ public class U {
     try {
       EmptyClipboard();
       if (text.Length == 0) return;
-      char[] chars = (text + "\0").ToCharArray();
-      // SetClipboardData requires movable memory (2) and owns it once it succeeds.
-      IntPtr memory = GlobalAlloc(2, (UIntPtr)(uint)(chars.Length * 2));
-      if (memory == IntPtr.Zero) throw new Exception("clipboard allocation failed");
-      Marshal.Copy(chars, 0, GlobalLock(memory), chars.Length);
-      GlobalUnlock(memory);
-      if (SetClipboardData(13, memory) == IntPtr.Zero) {
-        GlobalFree(memory);
-        throw new Exception("clipboard write failed");
-      }
+      Put(13, System.Text.Encoding.Unicode.GetBytes(text + "\0"));
+      // Keeps markers and the restored text out of the user's clipboard history (Win+V).
+      Put(RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"), new byte[4]);
     } finally { CloseClipboard(); }
   }
   public static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
@@ -122,7 +127,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'check' {
         $data = [Windows.Forms.Clipboard]::GetDataObject()
         if ($data) {
-          $other = $data.GetFormats($false) | Where-Object { $_ -notin 'UnicodeText', 'Text', 'OEMText', 'Locale' }
+          $other = $data.GetFormats($false) | Where-Object { $_ -notin 'UnicodeText', 'Text', 'OEMText', 'Locale', 'ExcludeClipboardContentFromMonitorProcessing' }
           if ($other) { throw "clipboard holds more than plain text and cannot be restored: $($other -join ', ')" }
         }
       }

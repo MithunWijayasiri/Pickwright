@@ -20,7 +20,7 @@ One scenario file runs in both browsers with the side panel open. Windows only.
    npm run build && npm run build:firefox
    ```
 
-2. Tell the user before a Chrome run: a window opens on top and takes focus for up to a minute; they should not type or click meanwhile. Cursor jumps for each click, then returns.
+2. Tell the user before a Chrome run: a window opens on top and takes focus for up to a minute; they should not type or click meanwhile. Cursor jumps for each click, then returns. Locators the extension copies stay in clipboard history (Win+V).
 3. Write the scenario in the scratchpad or temp dir, not the repo. Start from `scripts/scenarios/multi-pick-shortcut.js`.
 4. Run from repo root:
 
