@@ -409,6 +409,8 @@ async function copyToClipboard(text: string): Promise<boolean> {
     // execCommand returns true even when a page copy handler replaces or blocks the text.
     let written = false;
     const writeText = (e: ClipboardEvent) => {
+      // A page can dispatch its own copy event, which never reaches the clipboard.
+      if (!e.isTrusted) return;
       e.stopImmediatePropagation();
       e.preventDefault();
       if (!e.clipboardData) return;

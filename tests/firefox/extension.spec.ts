@@ -358,6 +358,33 @@ test.describe('Pickwright Firefox extension', () => {
       .toBe("getByTestId('submit-btn')");
   });
 
+  test('a pick is not reported as copied when the page fakes the copy event', async ({
+    serverUrl,
+  }) => {
+    await driver.get(`${serverUrl.replace('127.0.0.1', 'insecure.test')}/tests/test-page.html`);
+    await driver.executeScript(`window.addEventListener('copy', (e) => {
+      if (!e.isTrusted) return;
+      document.dispatchEvent(
+        new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true }),
+      );
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, true)`);
+    await openSidebarFromToolbar();
+    await clickSidebarButton('Pick element');
+    await expect
+      .poll(async () => (await driver.findElements(By.id('pickwright-highlight'))).length)
+      .toBe(1);
+    await driver.findElement(By.id('testid-button')).click();
+
+    await expect
+      .poll(async () => {
+        const [toast] = await driver.findElements(By.id('pickwright-toast'));
+        return toast?.getText();
+      })
+      .toMatch(/picked/i);
+  });
+
   test('Escape with focus in the sidebar stops picking', async () => {
     await openSidebarFromToolbar();
     await clickSidebarButton('Pick element');

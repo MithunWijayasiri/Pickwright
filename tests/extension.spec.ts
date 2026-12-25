@@ -715,6 +715,7 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     const panel = await extensionContext.newPage();
     try {
       await panel.goto(`chrome-extension://${extensionId}/popup.html`);
+      await panel.evaluate(() => navigator.clipboard.writeText('not copied yet'));
       await page.bringToFront();
       await toggleActiveTabPicker(extensionContext);
       await expect(page.locator('#pickwright-highlight')).toBeAttached();
@@ -738,6 +739,32 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       window.addEventListener(
         'copy',
         (e) => {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        },
+        true,
+      ),
+    );
+    await toggleActiveTabPicker(extensionContext);
+    await expect(page.locator('#pickwright-highlight')).toBeAttached();
+
+    await page.locator('#testid-button').click();
+    await expect(page.locator('#pickwright-toast')).toContainText('Picked');
+  });
+
+  test('a pick is not reported as copied when the page fakes the copy event', async ({
+    extensionContext,
+    serverUrl,
+  }) => {
+    await page.goto(`${serverUrl.replace('127.0.0.1', 'insecure.test')}/tests/test-page.html`);
+    await page.evaluate(() =>
+      window.addEventListener(
+        'copy',
+        (e) => {
+          if (!e.isTrusted) return;
+          document.dispatchEvent(
+            new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true }),
+          );
           e.stopImmediatePropagation();
           e.preventDefault();
         },
