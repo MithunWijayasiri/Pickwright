@@ -11,8 +11,9 @@ updates:
           - react-dom
           - '@types/react'
           - '@types/react-dom'
-      dev-dependencies:
-        dependency-type: development
+      npm:
+        patterns:
+          - '*'
         update-types:
           - minor
           - patch
@@ -21,8 +22,22 @@ updates:
     directory: /sites
     schedule:
       interval: monthly
+    groups:
+      site:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
