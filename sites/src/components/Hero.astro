@@ -5,28 +5,27 @@ import StoreBadges from './StoreBadges.astro';
 ---
 
 <section id="top" class="hero">
-  <div class="wrap">
-    <div class="intro">
+  <div class="wrap split">
+    <div class="copy">
       <div class="title rise" style="--i: 0">
         <PickHeading as="h1" text="Pick the right locator." />
       </div>
-      <div class="copy">
-        <p class="lede rise" style="--i: 1">
-          Click any element on a page and get the Playwright locator to paste. Test IDs, roles and text come first; CSS only when
-          nothing better exists.
-        </p>
-        <div class="store rise" style="--i: 2">
-          <StoreBadges />
-        </div>
-        <p class="small note rise" style="--i: 3">
-          Free and open source under MIT. Works in Chrome, Edge and Firefox 140+.
-          <a href="https://github.com/MithunWijayasiri/Pickwright/releases" target="_blank" rel="noopener">Download a build from GitHub Releases</a>
-        </p>
+      <p class="lede rise" style="--i: 1">
+        Click any element on a page and get the Playwright locator to paste. Test IDs, roles and text come first; CSS only when
+        nothing better exists.
+      </p>
+      <div class="store rise" style="--i: 2">
+        <StoreBadges />
       </div>
+      <p class="small note rise" style="--i: 3">
+        Free and open source under MIT. Works in Chrome, Edge and Firefox 140+.
+        <a href="https://github.com/MithunWijayasiri/Pickwright/releases" target="_blank" rel="noopener">Download a build from GitHub Releases</a>
+      </p>
     </div>
-    <div class="rise" style="--i: 4">
+    <div class="demo-col rise" style="--i: 4">
       <Demo />
-      <p class="small caption">This is a working demo. Move into the page and click anything to take over. Curious how it decides?
+      <p class="small caption">
+        This is a working demo. Move into the page and click anything to take over. Curious how it decides?
         <a href="https://github.com/MithunWijayasiri/Pickwright/blob/master/docs/build-from-source.md#generated-locator-priority" target="_blank" rel="noopener">See the full priority table</a>.
       </p>
     </div>
@@ -35,43 +34,42 @@ import StoreBadges from './StoreBadges.astro';
 
 <style>
   .hero {
-    padding-top: calc(var(--nav-h) + clamp(2.25rem, 4vw, 3.25rem));
+    padding-top: calc(var(--nav-h) + clamp(2.25rem, 5vw, 4.5rem));
     padding-bottom: var(--section-y);
   }
 
-  .intro {
+  .split {
     display: grid;
-    gap: 1.75rem clamp(2.5rem, 5vw, 4.5rem);
-    align-items: end;
-    margin-bottom: 2.5rem;
+    gap: clamp(2.5rem, 5vw, 4.5rem);
+    align-items: center;
   }
 
   @media (min-width: 1024px) {
-    .intro {
-      grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+    .split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 546px);
     }
   }
 
-  .title :global(h1) {
-    max-width: 15ch;
-  }
-
-  .copy {
+  .copy,
+  .demo-col {
     min-width: 0;
   }
 
-  .copy .lede {
-    max-width: 46ch;
-    font-size: clamp(1.1rem, 1rem + 0.4vw, 1.25rem);
+  .title :global(h1) {
+    max-width: 10ch;
   }
 
-  .store {
+  .lede {
     margin-top: 1.5rem;
   }
 
+  .store {
+    margin-top: 2rem;
+  }
+
   .note {
-    margin-top: 1rem;
-    max-width: 52ch;
+    margin-top: 1.25rem;
+    max-width: 44ch;
   }
 
   .note a,

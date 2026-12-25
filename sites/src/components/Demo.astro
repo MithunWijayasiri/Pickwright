@@ -20,7 +20,6 @@ import { buildSpec } from '../scripts/spec';
   <div class="demo-page" id="demo-page">
     <div class="demo-form">
       <h3 class="demo-title"><span class="pk pk-title" data-key="heading" role="button" tabindex="0">Sign in</span></h3>
-      <p class="demo-sub">Use your work account.</p>
 
       <span class="demo-label">Email</span>
       <button class="pk pk-field" data-key="email" type="button" aria-label="Email field">ada@example.com</button>
@@ -32,7 +31,7 @@ import { buildSpec } from '../scripts/spec';
       <button class="pk pk-btn pk-outline" data-key="sso" type="button">Continue with SSO</button>
 
       <div class="demo-forgot">
-        <button class="pk pk-link" data-key="forgot" type="button">Forgot your password?</button>
+        <button class="pk pk-link" data-key="forgot" type="button">Forgot password?</button>
       </div>
     </div>
 
@@ -69,6 +68,7 @@ import { buildSpec } from '../scripts/spec';
 
 <style is:global>
   .demo {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
@@ -83,7 +83,7 @@ import { buildSpec } from '../scripts/spec';
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 44px;
+    height: 36px;
     padding: 0 4px 0 14px;
     border-bottom: 1px solid var(--border);
   }
@@ -141,7 +141,7 @@ import { buildSpec } from '../scripts/spec';
     display: grid;
     place-items: center;
     container-type: inline-size;
-    padding: 2rem 1.5rem;
+    padding: 1rem 1.5rem;
     background: var(--background);
     cursor: crosshair;
   }
@@ -153,26 +153,20 @@ import { buildSpec } from '../scripts/spec';
   .demo-form {
     display: flex;
     flex-direction: column;
-    width: min(300px, 100%);
+    width: min(260px, 100%);
   }
 
   .demo-title {
-    margin-bottom: 4px;
-    font-size: 22px;
+    margin-bottom: 0.75rem;
+    font-size: 19px;
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.3;
   }
 
-  .demo-sub {
-    margin-bottom: 1.5rem;
-    font-size: 15px;
-    color: var(--muted-foreground);
-  }
-
   .demo-label {
-    margin-bottom: 6px;
-    font-size: 13px;
+    margin-bottom: 4px;
+    font-size: 12.5px;
     color: var(--muted-foreground);
   }
 
@@ -194,14 +188,14 @@ import { buildSpec } from '../scripts/spec';
   .pk-field,
   .pk-btn {
     width: 100%;
-    height: 44px;
+    height: 34px;
     padding: 0 12px;
     font-family: var(--mono);
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .pk-field {
-    margin-bottom: 1rem;
+    margin-bottom: 0.625rem;
     border-color: var(--input);
     background: var(--card);
     text-align: left;
@@ -209,7 +203,7 @@ import { buildSpec } from '../scripts/spec';
   }
 
   .pk-muted {
-    margin-bottom: 1.5rem;
+    margin-bottom: 0.875rem;
     color: var(--muted-foreground);
   }
 
@@ -220,7 +214,7 @@ import { buildSpec } from '../scripts/spec';
   }
 
   .pk-solid {
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     border-color: var(--foreground);
     background: var(--foreground);
     color: var(--background);
@@ -236,12 +230,12 @@ import { buildSpec } from '../scripts/spec';
   .demo-forgot {
     display: flex;
     justify-content: center;
-    margin-top: 1rem;
+    margin-top: 0.5rem;
   }
 
   .pk-link {
-    padding: 6px 8px;
-    font-size: 14px;
+    padding: 4px 8px;
+    font-size: 13px;
     color: var(--muted-foreground);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -357,8 +351,6 @@ import { buildSpec } from '../scripts/spec';
   /* Test file */
   .demo-spec {
     min-width: 0;
-    /* Tallest test, so a pick never moves the rows below. */
-    min-height: 27.5rem;
     border-top: 1px solid var(--border);
     background: var(--code-bg);
   }
@@ -368,12 +360,20 @@ import { buildSpec } from '../scripts/spec';
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    height: 44px;
+    height: 36px;
     padding: 0 1.25rem;
     border-bottom: 1px solid var(--border);
     font-family: var(--mono);
     font-size: 12.5px;
     color: var(--muted-foreground);
+  }
+
+  /* A window onto the test: each pick scrolls its step to the middle. */
+  .demo-spec .code-body {
+    position: relative;
+    height: 9rem;
+    overflow-y: hidden;
+    mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
   }
 
   .spec-plus {
@@ -403,29 +403,6 @@ import { buildSpec } from '../scripts/spec';
     }
   }
 
-  @media (min-width: 960px) {
-    .demo {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    }
-
-    .demo-bar,
-    .demo-page {
-      grid-column: 1;
-    }
-
-    .demo-spec {
-      grid-column: 2;
-      grid-row: 1 / 3;
-      border-top: 0;
-      min-height: 0;
-      border-left: 1px solid var(--border);
-    }
-
-    .demo-out {
-      grid-column: 1 / -1;
-    }
-  }
-
   /* Picked locator */
   .demo-out {
     display: flex;
@@ -441,7 +418,7 @@ import { buildSpec } from '../scripts/spec';
   }
 
   .demo-reason {
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.5;
     color: var(--muted-foreground);
   }
@@ -450,7 +427,7 @@ import { buildSpec } from '../scripts/spec';
     display: block;
     margin-top: 4px;
     font-family: var(--mono);
-    font-size: clamp(14px, 0.75rem + 0.4vw, 17px);
+    font-size: 14px;
     font-weight: 700;
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -466,10 +443,12 @@ import { buildSpec } from '../scripts/spec';
 
   .demo-copy {
     flex: none;
-    min-width: 7rem;
+    min-width: 5.5rem;
+    padding-inline: 0.75rem;
   }
 
-  @media (max-width: 720px) {
+  /* Narrower than this, the longest locator no longer fits beside the button. */
+  @container (max-width: 540px) {
     .demo-out {
       flex-direction: column;
       align-items: stretch;
@@ -477,7 +456,7 @@ import { buildSpec } from '../scripts/spec';
 
     /* Room for a reason and a locator that both wrap to two lines. */
     .demo-out-text {
-      min-height: 5.75rem;
+      min-height: 6rem;
     }
   }
 </style>

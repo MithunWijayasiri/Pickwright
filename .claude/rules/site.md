@@ -34,7 +34,9 @@ Changing structure, build, deploy or design system → update this file in the s
 
 ## Demo
 
-- Hero demo = fake page + test file + one result bar. Picking only, no popup/history/multi-pick; keep it that small.
+- Hero = copy left, demo right (stacked below 1024px).
+- Demo = fake page + test file + one result bar, stacked in one card. Picking only, no popup/history/multi-pick; keep it that small, so the whole card fits a 900px-high window.
+- Test file is a fixed-height window: each pick scrolls its step to the middle.
 - Demo plays itself while on screen until visitor hovers, focuses, clicks or pauses. Pick must never change page height, or the page jumps on its own.
 - Compare section runs both locators against its live mini page (`src/scripts/compare.ts`); never script the outcome.
 - `src/data/demo.ts` holds the locator the engine returns per element (`SCORE` order, `src/locator-engine/playwright-port.ts`) and a plain-words reason, shown in the result bar.

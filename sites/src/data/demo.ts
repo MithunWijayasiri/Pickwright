@@ -41,7 +41,7 @@ const ELEMENTS: Record<string, DemoElement> = {
   forgot: {
     tag: 'a',
     action: '.click()',
-    locator: "getByRole('link', { name: 'Forgot your password?' })",
+    locator: "getByRole('link', { name: 'Forgot password?' })",
     reason: 'Found by its link text, so its URL can change',
   },
 };

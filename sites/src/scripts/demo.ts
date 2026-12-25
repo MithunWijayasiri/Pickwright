@@ -47,6 +47,11 @@ function render() {
   outMethod.textContent = locator.slice(0, paren);
   outArgs.textContent = locator.slice(paren);
   specCode.innerHTML = buildSpec(selected);
+  const step = must<HTMLElement>('.spec-add', specCode);
+  specCode.scrollTo({
+    top: step.offsetTop - (specCode.clientHeight - step.offsetHeight) / 2,
+    behavior: reducedMotion.matches ? 'auto' : 'smooth',
+  });
 }
 
 function pick(key: string) {
