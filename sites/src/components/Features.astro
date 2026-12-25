@@ -268,7 +268,8 @@ const noise = ['id="mat-input-3"', 'class="mat-mdc-input-element cdk-focused"', 
 
   .line > div {
     min-height: 0;
-    overflow: hidden;
+    /* Clips the collapse only; long locators scroll in .code-body. */
+    overflow: visible clip;
     white-space: pre;
   }
 

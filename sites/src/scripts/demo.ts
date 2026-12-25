@@ -190,9 +190,9 @@ page.addEventListener('focusout', () => {
 window.addEventListener('resize', updateHighlight);
 
 page.addEventListener('click', (e) => {
+  setAutoplay(false);
   const key = pickableFrom(e.target)?.dataset.key;
   if (!key) return;
-  setAutoplay(false);
   pick(key);
 });
 page.addEventListener('keydown', (e) => {
