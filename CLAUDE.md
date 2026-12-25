@@ -23,7 +23,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - Before push: `check` + `test` + `test:firefox` green; touched `src/locator-engine/` → `test:engine` too.
 - Verify in both browsers yourself before reporting done; never leave "not tested in Firefox" for the user. Window, popup, focus, clipboard or `chrome.*` change → cover it in `tests/firefox/` too: Chromium passing proves nothing about Firefox.
 - Task done → delete leftover `.chrome-profile-test-*` folders in project root.
-- Picker UX needs a manual check: reload at `chrome://extensions`, pick on a real page. Multi-pick cap and Escape/shortcut copy have no E2E.
+- Picker, focus or clipboard change → also run it in real browsers with the `test-extension` skill: Playwright pages always report focus. Multi-pick cap and Escape copy have no E2E.
 
 ## Code rules
 

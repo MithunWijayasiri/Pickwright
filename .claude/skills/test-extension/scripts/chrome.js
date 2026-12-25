@@ -1,0 +1,205 @@
+// Raw CDP, not Playwright: Playwright emulates focus, so every page there reports hasFocus().
+const { spawn } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const readline = require('readline');
+const { chromium } = require('@playwright/test');
+const { ROOT, sleep, until, centerOf } = require('./lib');
+
+const DIST = path.join(ROOT, 'dist');
+const ALT_SHIFT_L = '18,16,76';
+const ESCAPE = '27';
+
+// Chrome derives an unpacked extension's id from its path.
+const extensionId = [
+  ...crypto.createHash('sha256').update(Buffer.from(DIST, 'utf16le')).digest('hex').slice(0, 32),
+]
+  .map((c) => String.fromCharCode(97 + parseInt(c, 16)))
+  .join('');
+
+function startOsInput() {
+  const ps = spawn('powershell', [
+    '-NoProfile',
+    '-STA',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    path.join(__dirname, 'os-input.ps1'),
+  ]);
+  const waiting = [];
+  readline.createInterface({ input: ps.stdout }).on('line', (line) => waiting.shift()?.(line));
+  ps.stderr.pipe(process.stderr);
+  return {
+    send: async (command) => {
+      const reply = await new Promise((resolve) => {
+        waiting.push(resolve);
+        ps.stdin.write(`${command}\n`);
+      });
+      if (reply.startsWith('ERR ')) throw new Error(`OS input: ${reply.slice(4)}`);
+      return reply;
+    },
+    stop: () => ps.stdin.end(),
+  };
+}
+
+async function connect(target) {
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = reject;
+  });
+  const waiting = new Map();
+  let id = 0;
+  ws.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    waiting.get(message.id)?.(message);
+  };
+  const send = (method, params = {}) =>
+    new Promise((resolve) => {
+      waiting.set(++id, resolve);
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  const evaluate = async (expression) => {
+    const { result, error } = await send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (error || result.exceptionDetails) {
+      throw new Error(error?.message ?? result.exceptionDetails.exception?.description);
+    }
+    return result.result.value;
+  };
+  return { send, evaluate };
+}
+
+module.exports = async function launchChrome(startUrl) {
+  const input = startOsInput();
+  const encode = (text) => Buffer.from(text).toString('base64');
+  const readClipboard = async () => Buffer.from(await input.send('get'), 'base64').toString();
+  let savedClipboard;
+  try {
+    savedClipboard = await readClipboard();
+  } catch (error) {
+    input.stop();
+    throw error;
+  }
+
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pickwright-chrome-'));
+  const chrome = spawn(
+    chromium.executablePath(),
+    [
+      `--user-data-dir=${profile}`,
+      '--remote-debugging-port=0',
+      `--disable-extensions-except=${DIST}`,
+      `--load-extension=${DIST}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--force-device-scale-factor=1',
+      '--window-position=40,20',
+      '--window-size=1300,850',
+      '--host-resolver-rules=MAP insecure.test 127.0.0.1',
+      'about:blank',
+    ],
+    { stdio: 'ignore' },
+  );
+  const exited = new Promise((resolve) => chrome.once('exit', resolve));
+
+  const close = async () => {
+    chrome.kill();
+    await exited;
+    await input.send(`set ${encode(savedClipboard)}`);
+    input.stop();
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  };
+
+  try {
+    const portFile = path.join(profile, 'DevToolsActivePort');
+    const port = await until(
+      () => fs.readFileSync(portFile, 'utf8').split('\n')[0],
+      'Chrome start',
+    );
+    const target = (match, label) =>
+      until(async () => {
+        const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+        return list.find(match);
+      }, label);
+
+    const page = await connect(
+      await target((t) => t.type === 'page' && t.url === 'about:blank', 'first tab'),
+    );
+    const goto = async (url) => {
+      // Marks the old document, so reloading the same URL is not mistaken for already loaded.
+      await page.evaluate('window.__leaving = true');
+      await page.send('Page.navigate', { url });
+      await until(
+        () => page.evaluate(`!window.__leaving && document.readyState === 'complete'`),
+        `load ${url}`,
+      );
+      await sleep(500);
+    };
+    await goto(startUrl);
+    // Extension must be registered before its pages load.
+    await target((t) => t.url === `chrome-extension://${extensionId}/background.js`, 'extension');
+    const popupUrl = `chrome-extension://${extensionId}/popup.html`;
+    await fetch(`http://127.0.0.1:${port}/json/new?${popupUrl}`, { method: 'PUT' });
+    const popup = await connect(await target((t) => t.url === popupUrl, 'popup'));
+    const openButton = `document.querySelector('[aria-label="Open in side panel"]')`;
+    const at = await until(() => popup.evaluate(centerOf(openButton)), 'side panel button');
+    await sleep(300);
+    // sidePanel.open() needs a user gesture. No await: the popup closes itself on success.
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      void popup.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+    }
+    const panel = await connect(await target((t) => t.url === `${popupUrl}?panel=1`, 'side panel'));
+    await sleep(800);
+    const [left, top, width, height] = (await input.send(`attach ${chrome.pid}`))
+      .split(' ')
+      .map(Number);
+
+    // A mouse event carries both screen and viewport coordinates, which gives the view's exact position.
+    const locateView = async (view, x, y) => {
+      await view.evaluate(`addEventListener('mousemove', (e) => {
+        window.__viewOrigin = { x: e.screenX - e.clientX, y: e.screenY - e.clientY };
+      }, { capture: true, once: true })`);
+      let step = 0;
+      return until(async () => {
+        await input.send(`move ${Math.round(x) + (step++ % 5)} ${Math.round(y)}`);
+        await sleep(50);
+        return view.evaluate('window.__viewOrigin');
+      }, 'view position');
+    };
+    const middle = top + height / 2;
+    const pageOrigin = await locateView(page, left + 40, middle);
+    const panelOrigin = await locateView(
+      panel,
+      left + width - (await panel.evaluate('innerWidth')) / 2,
+      middle,
+    );
+
+    const click = async (view, element, origin) => {
+      const point = await view.evaluate(centerOf(element));
+      if (!point) throw new Error(`not found: ${element}`);
+      await input.send(`click ${Math.round(origin.x + point.x)} ${Math.round(origin.y + point.y)}`);
+      await sleep(250);
+    };
+
+    return {
+      goto,
+      page: page.evaluate,
+      panel: panel.evaluate,
+      clickPage: (element) => click(page, element, pageOrigin),
+      clickPanel: (element) => click(panel, element, panelOrigin),
+      pressShortcut: () => input.send(`keys ${ALT_SHIFT_L}`),
+      pressEscape: () => input.send(`keys ${ESCAPE}`),
+      readClipboard: async () => (await readClipboard()).replace(/\r\n/g, '\n'),
+      writeClipboard: (text) => input.send(`set ${encode(text)}`),
+      close,
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+};
