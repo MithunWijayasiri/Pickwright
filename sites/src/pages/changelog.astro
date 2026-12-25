@@ -1,22 +1,16 @@
 ---
-import type { MarkdownInstance } from 'astro';
+import { Badge } from '@/components/starwind/badge';
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
+import PickHeading from '../components/PickHeading.astro';
+import { releases } from '../data/changelog';
 
 const DESCRIPTION = 'What changed in each Pickwright release for Chrome and Firefox.';
 const RELEASE = 'https://github.com/MithunWijayasiri/Pickwright/releases/tag/';
 // Older releases collapse to a single row.
 const EXPANDED = 3;
 
-const files = import.meta.glob<MarkdownInstance<{ date: string }>>('../data/changelog/*.md', { eager: true });
-const releases = Object.entries(files)
-  .map(([path, { frontmatter, Content }]) => ({
-    version: path.slice(path.lastIndexOf('/') + 1, -'.md'.length),
-    date: frontmatter.date,
-    Content,
-  }))
-  .sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }));
 const latest = releases.slice(0, EXPANDED);
 const older = releases.slice(EXPANDED);
 ---
@@ -24,14 +18,24 @@ const older = releases.slice(EXPANDED);
 <Base title="Changelog - Pickwright" description={DESCRIPTION} shareDescription={DESCRIPTION} path="changelog/">
   <Nav />
   <main class="wrap">
-    <h1>Changelog</h1>
+    <PickHeading as="h1" text="Changelog" />
     {
-      latest.map(({ version, date, Content }) => (
+      latest.map(({ version, date, Content }, i) => (
         <section class="release prose">
-          <h2>{version}</h2>
-          <p class="small">
-            {date}. <a href={RELEASE + version}>Release on GitHub</a>
-          </p>
+          <div class="meta">
+            <h2>
+              {version}
+              {i === 0 && (
+                <Badge class="text-primary tracking-normal" tone="primary" size="sm">
+                  Latest
+                </Badge>
+              )}
+            </h2>
+            <p class="small">{date}</p>
+            <p class="small">
+              <a href={RELEASE + version}>Release on GitHub</a>
+            </p>
+          </div>
           <div class="notes">
             <Content />
           </div>
@@ -68,21 +72,39 @@ const older = releases.slice(EXPANDED);
     padding-block: calc(var(--nav-h) + clamp(3rem, 7vw, 5rem)) var(--section-y);
   }
 
-  h1 {
-    font-size: var(--fs-h2);
-    line-height: 1.12;
-  }
 
   .release {
+    max-width: none;
     margin-top: 3rem;
     padding-top: 2rem;
     border-top: 1px solid var(--border);
   }
 
+  @media (min-width: 860px) {
+    .release:has(.meta) {
+      display: grid;
+      grid-template-columns: 15rem minmax(0, 62ch);
+      gap: 3rem;
+    }
+
+    .release .meta + .notes {
+      margin-top: 0.3rem;
+    }
+
+    .meta {
+      position: sticky;
+      top: calc(var(--nav-h) + 2rem);
+      align-self: start;
+    }
+  }
+
   h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     margin-bottom: 0.25rem;
     font-size: var(--fs-lg);
-    color: var(--text);
+    color: var(--foreground);
   }
 
   details {
@@ -95,17 +117,17 @@ const older = releases.slice(EXPANDED);
   }
 
   summary::marker {
-    color: var(--accent);
+    color: var(--primary);
   }
 
   summary h3 {
     display: inline;
     margin: 0 0.75rem 0 0.25rem;
-    color: var(--text);
+    color: var(--foreground);
   }
 
   summary:hover h3 {
-    color: var(--accent);
+    color: var(--primary);
   }
 
   .notes {
@@ -121,6 +143,7 @@ const older = releases.slice(EXPANDED);
   /* Markdown output carries no scope attribute. */
   .notes :global(ul) {
     padding-left: 1.2rem;
+    list-style: disc;
   }
 
   .notes :global(li + li) {
@@ -128,10 +151,10 @@ const older = releases.slice(EXPANDED);
   }
 
   .notes :global(li::marker) {
-    color: var(--accent);
+    color: var(--primary);
   }
 
   .notes :global(strong) {
-    color: var(--text);
+    color: var(--foreground);
   }
 </style>

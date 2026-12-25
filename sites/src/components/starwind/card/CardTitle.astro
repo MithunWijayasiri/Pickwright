@@ -1,0 +1,13 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+import { cardTitle } from "./variants";
+
+type Props = HTMLAttributes<"h3">;
+
+const { class: className, ...rest } = Astro.props;
+---
+
+<h3 {...rest} data-sw-card-title class={cardTitle({ class: className })} data-slot="card-title">
+  <slot />
+</h3>

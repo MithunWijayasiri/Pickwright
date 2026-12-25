@@ -1,4 +1,8 @@
 ---
+import BrandGithub from '@tabler/icons/outline/brand-github.svg';
+import { Button } from '@/components/starwind/button';
+import { Kbd, KbdGroup } from '@/components/starwind/kbd';
+import PickHeading from './PickHeading.astro';
 import StoreBadges from './StoreBadges.astro';
 
 const RELEASES = 'https://github.com/MithunWijayasiri/Pickwright/releases';
@@ -7,7 +11,7 @@ const RELEASES = 'https://github.com/MithunWijayasiri/Pickwright/releases';
 <section id="install" class="section">
   <div class="wrap">
     <div class="section-head">
-      <h2>Set up in under a minute.</h2>
+      <PickHeading as="h2" text="Set up in under a minute." />
       <p>Free, open source and MIT licensed. No account, no setup and no telemetry. Nothing you pick leaves your browser.</p>
     </div>
 
@@ -27,7 +31,7 @@ const RELEASES = 'https://github.com/MithunWijayasiri/Pickwright/releases';
       <li>
         <span class="n">2</span>
         <h3>Open your app</h3>
-        <p class="prose">Go to the page under test and click the Pickwright icon in the toolbar, or press <code>Alt+Shift+L</code>.</p>
+        <p class="prose">Go to the page under test and click the Pickwright icon in the toolbar, or press <KbdGroup><Kbd>Alt</Kbd><Kbd>Shift</Kbd><Kbd>L</Kbd></KbdGroup>.</p>
       </li>
       <li>
         <span class="n">3</span>
@@ -37,12 +41,14 @@ const RELEASES = 'https://github.com/MithunWijayasiri/Pickwright/releases';
     </ol>
 
     <div class="more">
-      <StoreBadges id="install" />
+      <StoreBadges />
       <p class="small prose">
         Prefer to load it yourself? Get a build from <a href={RELEASES} target="_blank" rel="noopener">GitHub Releases</a>. On Chrome or Edge,
         unzip <code>pickwright-chrome-*.zip</code> and load the folder unpacked. On Firefox 140+, install the signed <code>.xpi</code>.
       </p>
-      <a class="btn btn-line" href="https://github.com/MithunWijayasiri/Pickwright" target="_blank" rel="noopener">View source on GitHub</a>
+      <Button variant="outline" href="https://github.com/MithunWijayasiri/Pickwright" target="_blank" rel="noopener">
+        <BrandGithub aria-hidden="true" />View source on GitHub
+      </Button>
     </div>
   </div>
 </section>
@@ -51,7 +57,6 @@ const RELEASES = 'https://github.com/MithunWijayasiri/Pickwright/releases';
   .steps {
     display: grid;
     gap: 2rem;
-    list-style: none;
   }
 
   @media (min-width: 860px) {
@@ -66,15 +71,23 @@ const RELEASES = 'https://github.com/MithunWijayasiri/Pickwright/releases';
     width: 28px;
     height: 28px;
     margin-bottom: 0.9rem;
-    border: 1px solid var(--accent);
+    border: 1px solid var(--primary);
     border-radius: 50%;
     font-family: var(--mono);
     font-size: 13px;
-    color: var(--accent);
+    color: var(--primary);
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+
+  li:hover .n {
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
 
   h3 {
-    color: var(--text);
+    color: var(--foreground);
   }
 
   .steps p {

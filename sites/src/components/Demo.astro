@@ -1,13 +1,25 @@
+---
+import Check from '@tabler/icons/outline/check.svg';
+import Copy from '@tabler/icons/outline/copy.svg';
+import Pause from '@tabler/icons/outline/player-pause.svg';
+import Play from '@tabler/icons/outline/player-play.svg';
+import { Button } from '@/components/starwind/button';
+import { buildSpec } from '../scripts/spec';
+---
+
 <div class="demo" id="demo">
   <div class="demo-bar">
     <span class="demo-dot"></span><span class="demo-dot"></span><span class="demo-dot"></span>
     <span class="demo-address">app.example.com/login</span>
+    <Button class="demo-play" variant="ghost" size="icon-sm" id="demo-play" aria-label="Play demo">
+      <Play class="demo-i-play" aria-hidden="true" />
+      <Pause class="demo-i-pause" aria-hidden="true" />
+    </Button>
   </div>
 
   <div class="demo-page" id="demo-page">
     <div class="demo-form">
       <h3 class="demo-title"><span class="pk pk-title" data-key="heading" role="button" tabindex="0">Sign in</span></h3>
-      <p class="demo-sub">Use your work account.</p>
 
       <span class="demo-label">Email</span>
       <button class="pk pk-field" data-key="email" type="button" aria-label="Email field">ada@example.com</button>
@@ -19,21 +31,34 @@
       <button class="pk pk-btn pk-outline" data-key="sso" type="button">Continue with SSO</button>
 
       <div class="demo-forgot">
-        <button class="pk pk-link" data-key="forgot" type="button">Forgot your password?</button>
+        <button class="pk pk-link" data-key="forgot" type="button">Forgot password?</button>
       </div>
     </div>
 
     <div class="demo-hl" id="demo-hl" aria-hidden="true">
       <span class="demo-tip" id="demo-tip"><span class="demo-tip-tag" id="demo-tip-tag"></span><span class="demo-tip-loc" id="demo-tip-loc"></span></span>
     </div>
+
+    <svg class="demo-cursor" id="demo-cursor" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 2.5 20 11l-7 2-3.2 6.7z" stroke-width="1.5" stroke-linejoin="round"></path>
+    </svg>
+  </div>
+
+  <div class="demo-spec">
+    <div class="demo-spec-head"><span>login.spec.ts</span><span>+ marks your pick</span></div>
+    <div class="code-body" id="spec-code" set:html={buildSpec('signin')} />
   </div>
 
   <div class="demo-out">
-    <div class="demo-out-text" aria-live="polite">
-      <p class="demo-out-meta"><span class="demo-pill" id="demo-pill"></span><span id="demo-tag"></span></p>
-      <code class="demo-out-loc"><span class="demo-m" id="demo-method"></span><span class="demo-a" id="demo-args"></span></code>
+    <div class="demo-out-text" id="demo-out-text" aria-live="polite">
+      <p class="demo-reason" id="demo-reason"></p>
+      <code class="demo-out-loc" id="demo-out-loc"><span class="demo-m" id="demo-method"></span><span class="demo-a" id="demo-args"></span></code>
     </div>
-    <button class="demo-copy" id="demo-copy" type="button">Copy</button>
+    <Button class="demo-copy" variant="primary" id="demo-copy">
+      <Copy class="demo-i-copy" aria-hidden="true" />
+      <Check class="demo-i-check" aria-hidden="true" />
+      <span id="demo-copy-label">Copy</span>
+    </Button>
   </div>
 </div>
 
@@ -43,12 +68,13 @@
 
 <style is:global>
   .demo {
-    position: relative;
     container-type: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
-    background: var(--bg2);
-    border: 1px solid var(--border2);
-    border-radius: var(--radius-lg);
+    background: var(--card);
+    border: 1px solid var(--input);
+    border-radius: 12px;
     box-shadow: var(--shadow);
   }
 
@@ -57,9 +83,31 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 44px;
-    padding: 0 14px;
+    height: 36px;
+    padding: 0 4px 0 14px;
     border-bottom: 1px solid var(--border);
+  }
+
+  .demo-play {
+    margin-left: auto;
+    color: var(--muted-foreground);
+  }
+
+  .demo[data-playing] .demo-i-play,
+  .demo:not([data-playing]) .demo-i-pause,
+  .demo-copy[data-copied] .demo-i-copy,
+  .demo-copy:not([data-copied]) .demo-i-check {
+    display: none;
+  }
+
+  .demo-copy[data-copied] .demo-i-check {
+    animation: demo-pop 0.3s var(--ease-out);
+  }
+
+  @keyframes demo-pop {
+    from {
+      scale: 0.3;
+    }
   }
 
   .demo-dot {
@@ -67,7 +115,7 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--border2);
+    background: var(--input);
   }
 
   .demo-address {
@@ -76,12 +124,12 @@
     max-width: 340px;
     margin-left: 10px;
     padding: 4px 14px;
-    background: var(--bg);
+    background: var(--background);
     border-radius: 999px;
     font-family: var(--mono);
     font-size: 12.5px;
     line-height: 1.4;
-    color: var(--muted);
+    color: var(--muted-foreground);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -92,8 +140,9 @@
     position: relative;
     display: grid;
     place-items: center;
-    padding: clamp(2rem, 7cqw, 3.5rem) 1.5rem;
-    background: var(--bg);
+    container-type: inline-size;
+    padding: 1rem 1.5rem;
+    background: var(--background);
     cursor: crosshair;
   }
 
@@ -104,27 +153,21 @@
   .demo-form {
     display: flex;
     flex-direction: column;
-    width: min(300px, 100%);
+    width: min(260px, 100%);
   }
 
   .demo-title {
-    margin-bottom: 4px;
-    font-size: 22px;
+    margin-bottom: 0.75rem;
+    font-size: 19px;
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.3;
   }
 
-  .demo-sub {
-    margin-bottom: 1.5rem;
-    font-size: 15px;
-    color: var(--muted);
-  }
-
   .demo-label {
-    margin-bottom: 6px;
-    font-size: 13px;
-    color: var(--muted);
+    margin-bottom: 4px;
+    font-size: 12.5px;
+    color: var(--muted-foreground);
   }
 
   .pk {
@@ -145,23 +188,23 @@
   .pk-field,
   .pk-btn {
     width: 100%;
-    height: 44px;
+    height: 34px;
     padding: 0 12px;
     font-family: var(--mono);
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .pk-field {
-    margin-bottom: 1rem;
-    border-color: var(--border2);
-    background: var(--bg2);
+    margin-bottom: 0.625rem;
+    border-color: var(--input);
+    background: var(--card);
     text-align: left;
     color: var(--code-text);
   }
 
   .pk-muted {
-    margin-bottom: 1.5rem;
-    color: var(--muted);
+    margin-bottom: 0.875rem;
+    color: var(--muted-foreground);
   }
 
   .pk-btn {
@@ -171,42 +214,55 @@
   }
 
   .pk-solid {
-    margin-bottom: 10px;
-    border-color: var(--text);
-    background: var(--text);
-    color: var(--bg);
+    margin-bottom: 8px;
+    border-color: var(--foreground);
+    background: var(--foreground);
+    color: var(--background);
     font-weight: 700;
   }
 
   .pk-outline {
-    border-color: var(--border2);
-    background: var(--bg2);
+    border-color: var(--input);
+    background: var(--card);
     color: var(--code-text);
   }
 
   .demo-forgot {
     display: flex;
     justify-content: center;
-    margin-top: 1rem;
+    margin-top: 0.5rem;
   }
 
   .pk-link {
-    padding: 6px 8px;
-    font-size: 14px;
-    color: var(--muted);
+    padding: 4px 8px;
+    font-size: 13px;
+    color: var(--muted-foreground);
     text-decoration: underline;
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
   }
 
   .pk.picked {
-    border-color: var(--accent);
-    background: var(--accent-lo);
+    border-color: var(--primary);
+    background: var(--primary-soft);
   }
 
   .pk-solid.picked {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .pk.picked {
+    animation: demo-ring 0.6s ease-out;
+  }
+
+  @keyframes demo-ring {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 60%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 14px transparent;
+    }
   }
 
   /* Hover and keyboard-focus highlight */
@@ -214,8 +270,8 @@
     position: absolute;
     z-index: 2;
     border-radius: 3px;
-    outline: 2px solid var(--accent);
-    background: var(--accent-lo);
+    outline: 2px solid var(--primary);
+    background: var(--primary-soft);
     opacity: 0;
     pointer-events: none;
     transition:
@@ -236,8 +292,8 @@
     bottom: calc(100% + 6px);
     max-width: 80cqw;
     padding: 3px 8px;
-    background: var(--bg3);
-    border: 1px solid var(--border2);
+    background: var(--secondary);
+    border: 1px solid var(--input);
     border-radius: 3px;
     font-family: var(--mono);
     font-size: 12px;
@@ -245,7 +301,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: var(--text);
+    color: var(--foreground);
   }
 
   .demo-tip[data-below] {
@@ -264,7 +320,87 @@
   }
 
   .demo-tip-loc {
-    color: var(--accent);
+    color: var(--primary);
+  }
+
+  /* Self-playing cursor */
+  .demo-cursor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    fill: var(--foreground);
+    stroke: var(--background);
+    opacity: 0;
+    pointer-events: none;
+    transform-origin: 4px 3px;
+    transition:
+      translate 0.7s cubic-bezier(0.45, 0.05, 0.2, 1),
+      scale 0.12s,
+      opacity 0.2s;
+  }
+
+  .demo[data-playing] .demo-cursor {
+    opacity: 1;
+  }
+
+  .demo-cursor[data-press] {
+    scale: 0.78;
+  }
+
+  /* Test file */
+  .demo-spec {
+    min-width: 0;
+    border-top: 1px solid var(--border);
+    background: var(--code-bg);
+  }
+
+  .demo-spec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    height: 36px;
+    padding: 0 1.25rem;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+  }
+
+  /* A window onto the test: each pick scrolls its step to the middle. */
+  .demo-spec .code-body {
+    position: relative;
+    height: 9rem;
+    overflow-y: hidden;
+    mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  }
+
+  .spec-plus {
+    color: var(--primary);
+    font-weight: 700;
+    user-select: none;
+  }
+
+  .spec-add {
+    display: block;
+    width: max-content;
+    min-width: calc(100% + 2.5rem);
+    margin: 0 -1.25rem;
+    padding: 0 1.25rem;
+    background: var(--primary-soft);
+    box-shadow: inset 2px 0 0 var(--primary);
+    animation: demo-write 0.5s var(--ease-out);
+  }
+
+  @keyframes demo-write {
+    from {
+      clip-path: inset(0 100% 0 0);
+      background: color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
 
   /* Picked locator */
@@ -273,7 +409,7 @@
     align-items: center;
     gap: 1rem;
     padding: 14px 16px;
-    border-top: 1px solid var(--border2);
+    border-top: 1px solid var(--input);
   }
 
   .demo-out-text {
@@ -281,31 +417,17 @@
     min-width: 0;
   }
 
-  .demo-out-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--muted);
-  }
-
-  .demo-pill {
-    padding: 1px 7px;
-    background: var(--accent-lo);
-    border-radius: 3px;
-    font-size: 11.5px;
-    font-weight: 700;
-    line-height: 1.6;
-    color: var(--accent);
-    white-space: nowrap;
+  .demo-reason {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted-foreground);
   }
 
   .demo-out-loc {
     display: block;
-    margin-top: 6px;
+    margin-top: 4px;
     font-family: var(--mono);
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 700;
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -316,23 +438,25 @@
   }
 
   .demo-a {
-    color: var(--accent);
+    color: var(--primary);
   }
 
   .demo-copy {
     flex: none;
     min-width: 5.5rem;
-    padding: 7px 14px;
-    border: 1px solid var(--accent);
-    border-radius: var(--radius-sm);
-    font-family: var(--mono);
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--accent);
-    transition: background-color 0.15s;
+    padding-inline: 0.75rem;
   }
 
-  .demo-copy:hover {
-    background: var(--accent-lo);
+  /* Narrower than this, the longest locator no longer fits beside the button. */
+  @container (max-width: 540px) {
+    .demo-out {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    /* Room for a reason and a locator that both wrap to two lines. */
+    .demo-out-text {
+      min-height: 6rem;
+    }
   }
 </style>

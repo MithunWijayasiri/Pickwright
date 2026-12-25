@@ -1,107 +1,332 @@
 ---
+import { Badge } from '@/components/starwind/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/starwind/card';
+import { Kbd, KbdGroup } from '@/components/starwind/kbd';
 import { highlight } from '../scripts/spec';
+import PickHeading from './PickHeading.astro';
 
-// Each code sample is real Pickwright output for the feature.
-const shown = [
-  {
-    title: 'Iframes at any depth',
-    body: 'Adds the frameLocator chain for you.',
-    code: "frameLocator('#checkout').getByRole('button', { name: 'Pay' })",
-  },
-  {
-    title: 'Pick a whole form',
-    body: 'Collect several elements in one go, then Copy all gives you a named list.',
-    code: ["getByRole('textbox', { name: 'Email' }); // emailInput", "getByRole('textbox', { name: 'Password' }); // passwordInput", "getByRole('button', { name: 'Sign in' }); // signInButton"].join('\n'),
-  },
-  {
-    title: 'Ignores framework noise',
-    body: 'Skips generated ids and classes like mat- and ng-reflect-, and uses formcontrolname instead.',
-    code: ['<input id="mat-input-3" formcontrolname="email">', '', 'locator(\'[formcontrolname="email"]\')'].join('\n'),
-  },
+// Every locator below is what Pickwright outputs for that element.
+const picks = [
+  { label: 'Email', code: "getByRole('textbox', { name: 'Email' }); // emailInput" },
+  { label: 'Password', code: "getByRole('textbox', { name: 'Password' }); // passwordInput" },
+  { label: 'Sign in', code: "getByRole('button', { name: 'Sign in' }); // signInButton" },
 ];
-
-const more = ['Shadow DOM', 'Shift+click opens dropdowns', 'Alt+Shift+L starts picking', 'History stays on your machine', 'Chrome, Edge and Firefox 140+'];
+const noise = ['id="mat-input-3"', 'class="mat-mdc-input-element cdk-focused"', 'ng-reflect-name="email"'];
 ---
 
 <section id="features" class="section">
   <div class="wrap">
     <div class="section-head">
-      <h2>Built for the apps you actually test.</h2>
+      <PickHeading as="h2" text="Built for the apps you actually test." />
     </div>
 
-    <ul class="rows" role="list">
-      {
-        shown.map((f) => (
-          <li class="row">
-            <div class="text">
-              <h3>{f.title}</h3>
-              <p>{f.body}</p>
+    <div class="tiles">
+      <Card class="card iframes">
+        <CardHeader>
+          <CardTitle>Iframes at any depth</CardTitle>
+          <CardDescription>Adds the frameLocator chain for you. Point at a frame to see its part.</CardDescription>
+        </CardHeader>
+        <CardContent class="body">
+          <div class="frame outer">
+            <span class="frame-name">iframe #checkout</span>
+            <div class="frame inner">
+              <span class="frame-name">iframe #card</span>
+              <div class="frame pay">Pay</div>
             </div>
-            <div class="code">
-              <div class="code-body" set:html={highlight(f.code)} />
+          </div>
+          <div class="code">
+            <div class="code-body">
+              <span class="part p-outer" set:html={highlight("frameLocator('#checkout')")} />
+              <span class="part p-inner" set:html={highlight("  .frameLocator('#card')")} />
+              <span class="part p-pay" set:html={highlight("  .getByRole('button', { name: 'Pay' })")} />
             </div>
-          </li>
-        ))
-      }
-    </ul>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card class="card form">
+        <CardHeader>
+          <CardTitle>Pick a whole form</CardTitle>
+          <CardDescription>Collect several elements in one go, then Copy all gives you a named list. Click a field to add or drop it.</CardDescription>
+        </CardHeader>
+        <CardContent class="body">
+          <div class="fields">
+            {
+              picks.map((p, i) => (
+                <label class="field">
+                  <input class="sr-only" type="checkbox" data-pick={i} checked={i < 2} autocomplete="off" />
+                  {p.label}
+                </label>
+              ))
+            }
+          </div>
+          <div class="code">
+            <div class="code-body lines">
+              {picks.map((p, i) => <div class="line" data-line={i}><div set:html={highlight(p.code)} /></div>)}
+              <div class="line none"><div><span class="cm">// Nothing picked yet</span></div></div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card class="card noisy">
+        <CardHeader>
+          <CardTitle>Ignores framework noise</CardTitle>
+          <CardDescription>Skips generated ids and classes like mat- and ng-reflect-, and uses formcontrolname instead.</CardDescription>
+        </CardHeader>
+        <CardContent class="body">
+          <div class="code">
+            <div class="code-body wrapping">&lt;input {noise.map((n, i) => <><s style={`--i: ${i}`}>{n}</s>{' '}</>)}<mark>formcontrolname="email"</mark>&gt;</div>
+            <div class="code-body result" set:html={highlight("locator('[formcontrolname=\"email\"]')")} />
+          </div>
+        </CardContent>
+      </Card>
+    </div>
 
     <ul class="more" role="list" aria-label="Also included">
-      {more.map((m) => <li>{m}</li>)}
+      <li><Badge class="chip" variant="outline">Shadow DOM</Badge></li>
+      <li><Badge class="chip" variant="outline"><span><Kbd>Shift</Kbd> + click opens dropdowns</span></Badge></li>
+      <li>
+        <Badge class="chip" variant="outline"><KbdGroup><Kbd>Alt</Kbd><Kbd>Shift</Kbd><Kbd>L</Kbd></KbdGroup> starts picking</Badge>
+      </li>
+      <li><Badge class="chip" variant="outline">Last 20 picks, saved locally</Badge></li>
+      <li><Badge class="chip" variant="outline">Chrome, Edge and Firefox 140+</Badge></li>
     </ul>
   </div>
 </section>
 
 <style>
-  .rows {
-    list-style: none;
-  }
-
-  .row {
+  .tiles {
     display: grid;
-    gap: 1rem 2.5rem;
-    align-items: center;
-    padding: 2rem 0;
-    border-top: 1px solid var(--border2);
+    gap: 1.25rem;
   }
 
-  @media (min-width: 860px) {
-    .row {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  @media (min-width: 960px) {
+    .tiles {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    }
+
+    .noisy {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+      align-items: center;
     }
   }
 
-  .text,
-  .code {
+  .card {
+    min-width: 0;
+    transition: box-shadow 0.2s;
+  }
+
+  .card:hover {
+    box-shadow: 0 0 0 1px var(--input);
+  }
+
+  .body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.25rem;
     min-width: 0;
   }
 
-  h3 {
-    color: var(--text);
+  .code {
+    background: var(--background);
   }
 
-  p {
-    margin-top: 0.4rem;
-    max-width: 38ch;
-    font-size: 15.5px;
-    color: var(--muted);
-    text-wrap: pretty;
+  .code-body {
+    font-size: 13px;
+  }
+
+  .iframes .code-body {
+    white-space: normal;
+  }
+
+  /* Nested frames */
+  .frame {
+    padding: 0.6rem 0.9rem 0.9rem;
+    border: 1px dashed var(--input);
+    border-radius: var(--radius-md);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+    transition:
+      border-color 0.2s,
+      background-color 0.2s,
+      color 0.2s;
+  }
+
+  .frame-name {
+    display: block;
+    margin-bottom: 0.6rem;
+  }
+
+  .pay {
+    width: fit-content;
+    padding: 0.4rem 1.5rem;
+    border-style: solid;
+    color: var(--foreground);
+  }
+
+  .part {
+    display: block;
+    width: fit-content;
+    white-space: pre;
+    border-radius: 3px;
+    transition:
+      opacity 0.2s,
+      background-color 0.2s;
+  }
+
+  .outer:hover:not(:has(.inner:hover)),
+  .inner:hover:not(:has(.pay:hover)),
+  .pay:hover,
+  .body:has(.p-outer:hover) .outer,
+  .body:has(.p-inner:hover) .inner,
+  .body:has(.p-pay:hover) .pay {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--foreground);
+  }
+
+  .body:has(.frame:hover, .part:hover) .part {
+    opacity: 0.35;
+  }
+
+  .body:has(.outer:hover) .p-outer,
+  .body:has(.inner:hover) .p-inner,
+  .body:has(.pay:hover) .p-pay,
+  .body .part:hover {
+    opacity: 1;
+    background: var(--primary-soft);
+  }
+
+  /* Hovering a frame also hovers its parents; :has() cannot nest, so undo those here. */
+  .body:has(.inner:hover) .p-outer,
+  .body:has(.pay:hover) .p-inner {
+    opacity: 0.35;
+    background: none;
+  }
+
+  /* Multi-pick */
+  .fields {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-sm);
+    background: var(--background);
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--muted-foreground);
+    cursor: crosshair;
+    transition:
+      border-color 0.15s,
+      background-color 0.15s,
+      color 0.15s;
+  }
+
+  .field:hover {
+    border-color: var(--primary);
+  }
+
+  .field:has(:checked) {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--foreground);
+  }
+
+  .field:has(:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+
+  .lines {
+    /* Three picked lines, so toggling never resizes the card. */
+    min-height: calc(3 * 1.75em + 2.2rem);
+    white-space: normal;
+  }
+
+  .line {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.28s var(--ease-out),
+      opacity 0.2s,
+      visibility 0.28s;
+  }
+
+  .line > div {
+    min-height: 0;
+    /* Clips the collapse only; long locators scroll in .code-body. */
+    overflow: visible clip;
+    white-space: pre;
+  }
+
+  .form:has([data-pick='0']:checked) [data-line='0'],
+  .form:has([data-pick='1']:checked) [data-line='1'],
+  .form:has([data-pick='2']:checked) [data-line='2'],
+  .form:not(:has(:checked)) .none {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* Framework noise */
+  .wrapping {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  s {
+    background: linear-gradient(var(--error), var(--error)) no-repeat 0 55% / 100% 1.5px;
+    text-decoration: none;
+    color: var(--dim);
+  }
+
+  .noisy:hover s {
+    animation: strike 0.4s var(--ease-out) calc(var(--i) * 0.15s) backwards;
+  }
+
+  @keyframes strike {
+    from {
+      background-size: 0 1.5px;
+      color: var(--code-text);
+    }
+  }
+
+  mark {
+    padding: 2px 4px;
+    border-radius: 3px;
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .result {
+    border-top: 1px solid var(--border);
   }
 
   .more {
     display: flex;
     flex-wrap: wrap;
     gap: 0.6rem;
-    padding-top: 2rem;
-    border-top: 1px solid var(--border2);
-    list-style: none;
+    margin-top: 1.5rem;
   }
 
-  .more li {
-    padding: 6px 12px;
-    border: 1px solid var(--border2);
-    border-radius: 999px;
-    font-family: var(--mono);
+  .chip {
+    min-height: 34px;
+    border-color: var(--input);
     font-size: 13px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 </style>

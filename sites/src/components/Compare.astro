@@ -1,190 +1,215 @@
 ---
+import { Button } from '@/components/starwind/button';
 import { highlight } from '../scripts/spec';
-
-const rows = [
-  {
-    aspect: 'Breaks when',
-    devtools: 'the page layout or nesting changes',
-    pickwright: "the element's role, label or test ID changes",
-  },
-  {
-    aspect: 'Framework noise',
-    devtools: 'copies generated ids and classes',
-    pickwright: 'skips Angular <code>mat-</code>, <code>cdk-</code> and <code>ng-reflect-*</code> noise',
-  },
-  {
-    aspect: 'Iframes and shadow DOM',
-    devtools: 'you write <code>frameLocator()</code> yourself',
-    pickwright: 'adds the <code>frameLocator()</code> chain and reads open shadow roots',
-  },
-  {
-    aspect: 'Several elements',
-    devtools: 'one copy at a time',
-    pickwright: 'Pick multiple collects a named list',
-  },
-  {
-    aspect: 'History',
-    devtools: 'none',
-    pickwright: 'your last 20 picks, with the page they came from',
-  },
-];
+import PickHeading from './PickHeading.astro';
 ---
 
 <section id="compare" class="section">
   <div class="wrap">
     <div class="section-head">
-      <h2>Why not copy the selector from DevTools?</h2>
-      <p>DevTools copies a path through the DOM. It works until the layout changes. Pickwright gives you the locator Playwright recommends.</p>
+      <PickHeading as="h2" text="Why not copy the selector from DevTools?" />
+      <p>DevTools copies a path through the DOM. It works until the layout changes. Pickwright gives you the locator Playwright recommends. Change this page and see which one still finds the Sign in button.</p>
     </div>
 
-    <div class="pair">
-      <figure class="devtools">
-        <figcaption class="small">DevTools: Copy selector</figcaption>
-        <div class="code"><div class="code-body">{'#root > div > main > form > button:nth-child(4)'}</div></div>
-      </figure>
-      <figure class="pickwright">
-        <figcaption class="small">Pickwright</figcaption>
-        <div class="code"><div class="code-body" set:html={highlight("getByRole('button', { name: 'Sign in' })")} /></div>
-      </figure>
-    </div>
+    <div class="stage">
+      <div class="left">
+        <div class="changes">
+          <Button variant="outline" size="sm" id="cmp-remember" aria-pressed="false">Add a Remember me row</Button>
+          <Button variant="outline" size="sm" id="cmp-swap" aria-pressed="false">Swap the buttons</Button>
+        </div>
+        <div class="page" id="login" inert>
+          <form>
+            <strong>Sign in</strong>
+            <div class="input">Email</div>
+            <div class="input">Password</div>
+            <button class="act" type="button" data-act="signin">Sign in</button>
+            <button class="act" type="button" data-act="sso">Continue with SSO</button>
+          </form>
+          <template id="cmp-row"><div class="check">Remember me</div></template>
+        </div>
+      </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th scope="col"><span class="sr-only">Aspect</span></th>
-          <th scope="col">DevTools</th>
-          <th scope="col" class="pw">Pickwright</th>
-        </tr>
-      </thead>
-      <tbody>
-        {
-          rows.map((r) => (
-            <tr>
-              <th scope="row">{r.aspect}</th>
-              <td data-label="DevTools" set:html={r.devtools} />
-              <td data-label="Pickwright" class="pw" set:html={r.pickwright} />
-            </tr>
-          ))
-        }
-      </tbody>
-    </table>
+      <div class="results" aria-live="polite">
+        <figure class="result" id="cmp-devtools" data-ok="true">
+          <figcaption class="small"><span class="swatch dashed"></span>DevTools: Copy selector</figcaption>
+          <div class="code"><div class="code-body">{'#login > form > button:nth-child(4)'}</div></div>
+          <p class="found">Finds Sign in</p>
+        </figure>
+        <figure class="result" id="cmp-pickwright" data-ok="true">
+          <figcaption class="small"><span class="swatch"></span>Pickwright</figcaption>
+          <div class="code"><div class="code-body" set:html={highlight("getByRole('button', { name: 'Sign in' })")} /></div>
+          <p class="found">Finds Sign in</p>
+        </figure>
+      </div>
+    </div>
   </div>
 </section>
 
+<script>
+  import '../scripts/compare';
+</script>
+
 <style>
-  .pair {
+  .stage {
     display: grid;
-    gap: 1rem;
-    margin-bottom: 2.5rem;
+    gap: 2rem clamp(2rem, 4vw, 3.5rem);
+    align-items: center;
   }
 
-  @media (min-width: 760px) {
-    .pair {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (min-width: 860px) {
+    .stage {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     }
   }
 
-  figure {
+  .left,
+  .result {
+    min-width: 0;
+  }
+
+  .changes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+  }
+
+  .changes :global([aria-pressed='true']) {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .page {
+    display: grid;
+    place-items: center;
+    /* Fits the form with the extra row, so adding it never moves the page. */
+    min-height: 25rem;
+    padding: 1.5rem;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+  }
+
+  form {
+    display: grid;
+    gap: 0.9rem;
+    width: min(280px, 100%);
+    font-family: var(--mono);
+    font-size: 14px;
+  }
+
+  strong {
+    font-size: 18px;
+  }
+
+  .input,
+  .act {
+    display: flex;
+    align-items: center;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-sm);
+    color: var(--muted-foreground);
+  }
+
+  .act {
+    position: relative;
+    justify-content: center;
+    background: var(--secondary);
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--muted-foreground);
+  }
+
+  .check::before {
+    content: '';
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--input);
+    border-radius: 3px;
+  }
+
+  /* Outline of what each locator finds */
+  .act::before,
+  .act::after {
+    content: '';
+    position: absolute;
+    border-radius: 5px;
+    opacity: 0;
+    transition: opacity 0.2s 0.2s;
+  }
+
+  .act::before {
+    inset: -4px;
+    border: 2px solid var(--primary);
+  }
+
+  .act::after {
+    inset: -8px;
+    border: 2px dashed var(--error);
+  }
+
+  .act[data-pickwright]::before,
+  .act[data-devtools]::after {
+    opacity: 1;
+  }
+
+  .results {
+    display: grid;
+    gap: 1.75rem;
     min-width: 0;
   }
 
   figcaption {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     margin-bottom: 0.5rem;
   }
 
-  .devtools .code-body {
-    color: var(--muted);
+  .swatch {
+    width: 16px;
+    height: 12px;
+    border: 2px solid var(--primary);
+    border-radius: 3px;
   }
 
-  .pickwright .code {
-    border-color: var(--accent);
+  .swatch.dashed {
+    border: 2px dashed var(--error);
   }
 
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
+  .result .code {
+    transition:
+      border-color 0.25s,
+      background-color 0.25s;
   }
 
-  thead th {
-    padding: 0 1rem 0.75rem 0;
-    font-family: var(--mono);
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--muted);
+  .result[data-ok='true'] .code {
+    border-color: color-mix(in srgb, var(--primary) 55%, transparent);
   }
 
-  thead th.pw {
-    color: var(--accent);
+  .result[data-ok='false'] .code {
+    border-color: var(--error);
+    background: var(--error-soft);
   }
 
-  tbody tr {
-    border-top: 1px solid var(--border);
-  }
-
-  tbody tr:last-child {
-    border-bottom: 1px solid var(--border);
-  }
-
-  tbody th,
-  td {
-    padding: 1rem 1rem 1rem 0;
-    vertical-align: top;
-  }
-
-  tbody th {
-    width: 22%;
+  .found {
+    margin-top: 0.5rem;
     font-family: var(--mono);
     font-size: 14px;
     font-weight: 700;
-    color: var(--text);
+    color: var(--primary);
   }
 
-  td {
-    font-size: 15.5px;
-    color: var(--muted);
-  }
-
-  td.pw {
-    color: var(--text);
-  }
-
-  @media (max-width: 640px) {
-    table,
-    tbody,
-    tr,
-    th,
-    td {
-      display: block;
-    }
-
-    thead {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-    }
-
-    tbody th {
-      width: auto;
-      padding: 1rem 0 0.25rem;
-    }
-
-    td {
-      padding: 0.25rem 0;
-    }
-
-    tbody tr {
-      padding-bottom: 0.75rem;
-    }
-
-    td::before {
-      content: attr(data-label);
-      display: block;
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--dim);
-    }
+  .result[data-ok='false'] .found {
+    color: var(--error);
   }
 </style>
