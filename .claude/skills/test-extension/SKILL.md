@@ -14,7 +14,7 @@ One scenario file runs in both browsers with the side panel open. Windows only.
 
 ## Run
 
-1. Build what is being tested; the runner does not build:
+1. Build what is being tested, from repo root; the runner does not build:
 
    ```bash
    (cd extension && npm run build && npm run build:firefox)
