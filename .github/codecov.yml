@@ -16,6 +16,6 @@ comment:
   hide_project_coverage: false
 
 ignore:
-  - "tests/**"
-  - "scripts/**"
+  - "extension/tests/**"
+  - "extension/scripts/**"
   - "sites/**"

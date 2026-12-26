@@ -1,2 +1,2 @@
 # Hooks need LF outside Git Bash; Linux and macOS cannot run a CRLF shebang.
-.githooks/* text eol=lf
+extension/.githooks/* text eol=lf

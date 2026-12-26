@@ -41,7 +41,7 @@ Download the package for your browser from the [latest release](https://github.c
 
 </details>
 
-To build it yourself, see [Build from source](docs/build-from-source.md).
+To build it yourself, see [Build from source](docs/BUILD-FROM-SOURCE.md).
 
 ## Usage
 
@@ -58,7 +58,7 @@ To open a dropdown or menu while picking, hold `Shift` and click. The page recei
 
 In settings you can turn off copy on pick, switch between light and dark themes, and set history to **Keep**, **Auto-clear** (wiped on browser start) or **Off**.
 
-[Generated locator priority](docs/build-from-source.md#generated-locator-priority) lists the scoring order with examples.
+[Generated locator priority](docs/BUILD-FROM-SOURCE.md#generated-locator-priority) lists the scoring order with examples.
 
 ## Troubleshooting
 
@@ -68,7 +68,7 @@ In settings you can turn off copy on pick, switch between light and dark themes,
 
 ## Contributing
 
-Open an [issue](https://github.com/MithunWijayasiri/Pickwright/issues) to discuss a change first. Then branch off `master`, follow [Build from source](docs/build-from-source.md) to set up, and open a pull request against `master`. CI runs the lint and E2E jobs that your changed files need.
+Open an [issue](https://github.com/MithunWijayasiri/Pickwright/issues) to discuss a change first. Then branch off `master`, follow [Build from source](docs/BUILD-FROM-SOURCE.md) to set up, and open a pull request against `master`. CI runs the lint and E2E jobs that your changed files need.
 
 AI-assisted contributions are welcome if you understand and have tested the change.
 

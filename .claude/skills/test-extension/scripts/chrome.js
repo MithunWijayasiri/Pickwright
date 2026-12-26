@@ -5,11 +5,12 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
-const { chromium } = require('@playwright/test');
-const { ROOT, sleep, until, cleanup, centerOf } = require('./lib');
+const { EXTENSION, requirePackage, sleep, until, cleanup, centerOf } = require('./lib');
 
-// Exact on-disk casing: ROOT inherits the shell's, and Chrome's extension id depends on it.
-const DIST = fs.realpathSync.native(path.join(ROOT, 'dist'));
+const { chromium } = requirePackage('@playwright/test');
+
+// Exact on-disk casing: EXTENSION inherits the shell's, and Chrome's extension id depends on it.
+const DIST = fs.realpathSync.native(path.join(EXTENSION, 'dist'));
 const ALT_SHIFT_L = '18,16,76';
 const ESCAPE = '27';
 const REPLY_TIMEOUT_MS = 15_000;

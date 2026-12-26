@@ -1,8 +1,12 @@
 const fs = require('fs');
 const http = require('http');
+const { createRequire } = require('module');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '../../../..');
+const EXTENSION = path.resolve(__dirname, '../../../../extension');
+
+/** Packages are installed in extension/, where a require from here does not look. */
+const requirePackage = createRequire(path.join(EXTENSION, 'package.json'));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -56,7 +60,7 @@ const centerOf = (element) => `(() => {
 async function startServer() {
   const server = http.createServer((_req, res) => {
     res.setHeader('content-type', 'text/html');
-    res.end(fs.readFileSync(path.join(ROOT, 'tests/test-page.html')));
+    res.end(fs.readFileSync(path.join(EXTENSION, 'tests/test-page.html')));
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
@@ -68,4 +72,13 @@ async function startServer() {
   };
 }
 
-module.exports = { ROOT, sleep, until, cleanup, button, centerOf, startServer };
+module.exports = {
+  EXTENSION,
+  requirePackage,
+  sleep,
+  until,
+  cleanup,
+  button,
+  centerOf,
+  startServer,
+};
