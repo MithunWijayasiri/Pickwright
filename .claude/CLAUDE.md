@@ -46,7 +46,7 @@ Run from `extension/`; `cd sites` rows from repo root.
 - Engine tests run in a real browser, not jsdom: `isVisible` reads layout, and 0×0 rects break uniqueness counts while tests still pass.
 - E2E popup opened via `newPage()` becomes the active tab → `page.bringToFront()` on the content tab before sending a command, or the relay hits the wrong tab.
 - Playwright cannot load extensions in Firefox → `tests/firefox/` drives it with Selenium. Toolbar popup and sidebar are not WebDriver windows: reach them through the browser UI context (`inBrowserUi`).
-- Release: `docs/release.md`. Open work: `docs/backlog.md`. `notes/` is local-only (gitignored) → never reference it from tracked files.
+- Release: `docs/RELEASE.md`. Open work: `docs/BACKLOG.md`. `notes/` is local-only (gitignored) → never reference it from tracked files.
 
 ## Architecture
 

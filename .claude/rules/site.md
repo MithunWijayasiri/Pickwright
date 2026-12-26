@@ -41,6 +41,6 @@ Changing structure, build, deploy or design system → update this file in the s
 - Demo plays itself while on screen until visitor hovers, focuses, clicks or pauses. Pick must never change page height, or the page jumps on its own.
 - Compare section runs both locators against its live mini page (`src/scripts/compare.ts`); never script the outcome.
 - `src/data/demo.ts` holds the locator the engine returns per element (`SCORE` order, `extension/src/locator-engine/playwright-port.ts`) and a plain-words reason, shown in the result bar.
-- No strategy table or tier list on the page; the hero caption links to the priority table in `docs/build-from-source.md`. Each section makes one point, or readers get lost in locators.
+- No strategy table or tier list on the page; the hero caption links to the priority table in `docs/BUILD-FROM-SOURCE.md`. Each section makes one point, or readers get lost in locators.
 - New demo element → add it to a test in `src/scripts/spec.ts` `TESTS`; an element without one throws. Each test stays short and realistic.
 - Demo locators have no `page.` prefix, same as the extension.

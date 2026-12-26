@@ -1,6 +1,6 @@
 # Backlog
 
-Single place for unstarted work. Completed items live in git history, not here. Visual version: `docs/backlog.html`; update both together. `src/` and `tests/` paths are relative to `extension/`.
+Single place for unstarted work. Completed items live in git history, not here. Visual version: `docs/BACKLOG.html`; update both together. `src/` and `tests/` paths are relative to `extension/`.
 
 Size: S = one area, no engine change. M = engine or several areas + tests. L = multi-step, own plan.
 

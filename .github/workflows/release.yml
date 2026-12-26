@@ -43,7 +43,7 @@ jobs:
             package.json src/manifest.json package-lock.json)
           [[ "$version" != *" "* ]] || fail "package.json, src/manifest.json and package-lock.json versions differ: $version. Run npm run set-version in a PR."
           tag=$(git ls-remote origin "refs/tags/v$version")
-          [ -z "$tag" ] || fail "Tag v$version already exists. Merge a version PR first, see docs/release.md."
+          [ -z "$tag" ] || fail "Tag v$version already exists. Merge a version PR first, see docs/RELEASE.md."
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   e2e-chrome:
