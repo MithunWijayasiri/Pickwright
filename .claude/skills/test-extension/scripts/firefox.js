@@ -1,10 +1,11 @@
 const path = require('path');
 const vm = require('vm');
-const { Builder, Key, Origin } = require('selenium-webdriver');
-const firefox = require('selenium-webdriver/firefox');
-const { ROOT, sleep, until, cleanup, centerOf } = require('./lib');
+const { EXTENSION, requirePackage, sleep, until, cleanup, centerOf } = require('./lib');
 
-// Firefox derives it from the gecko id in src/manifest.json.
+const { Builder, Key, Origin } = requirePackage('selenium-webdriver');
+const firefox = requirePackage('selenium-webdriver/firefox');
+
+// Firefox derives it from the gecko id in extension/src/manifest.json.
 const WIDGET_ID = 'pickwright_mithunwijayasiri_dev-browser-action';
 const POPUP = `document.querySelector('browser.webextension-popup-browser')`;
 const SIDEBAR = `document.getElementById('sidebar')?.contentDocument?.querySelector('browser')`;
@@ -79,7 +80,7 @@ module.exports = async function launchFirefox(startUrl) {
 
   try {
     await driver.manage().window().setRect({ x: 60, y: 40, width: 1300, height: 850 });
-    await driver.installAddon(path.join(ROOT, 'dist-firefox'), true);
+    await driver.installAddon(path.join(EXTENSION, 'dist-firefox'), true);
     await driver.get(startUrl);
     await ui(
       `CustomizableUI.addWidgetToArea(arguments[0], 'nav-bar');

@@ -17,11 +17,11 @@ Add these repository secrets under **Settings → Secrets and variables → Acti
 > Until these exist, trigger the workflow with **`firefox_sign = false`** to ship
 > an unsigned Firefox zip. `GITHUB_TOKEN` is provided automatically.
 
-The Firefox add-on identity (`browser_specific_settings.gecko.id`) and data-collection declaration live in `src/manifest.json`. The `unlisted` signing channel is for self-distribution and does not create a public AMO listing.
+The Firefox add-on identity (`browser_specific_settings.gecko.id`) and data-collection declaration live in `extension/src/manifest.json`. The `unlisted` signing channel is for self-distribution and does not create a public AMO listing.
 
 ## Cutting a release
 
-1. Version PR: `npm run set-version <version>` (syncs `package.json`, `src/manifest.json`, `package-lock.json`), merge to `master`.
+1. Version PR: `npm run set-version <version>` from `extension/` (syncs `package.json`, `src/manifest.json`, `package-lock.json`), merge to `master`.
 2. **Actions → Release → Run workflow** on `master`. **firefox_sign**: `true` once AMO secrets are set, otherwise `false`. The workflow will:
    - stop if not run from `master`, the three files' versions differ, or tag `v<version>` exists
    - run the E2E suite (gate — release is skipped if it fails)
@@ -40,7 +40,7 @@ The Firefox add-on identity (`browser_specific_settings.gecko.id`) and data-coll
   - Not published → delete any leftover draft release. If the AMO signing step started, check AMO for the version even if that step failed: `web-ext` submits it before waiting for approval and downloading.
     - Version on AMO → that number is used up, release the next patch version.
     - Not on AMO, or signing never started → start a new run.
-- Local build equivalents: `npm run build:chrome`, `npm run build:firefox`,
+- Local build equivalents, from `extension/`: `npm run build:chrome`, `npm run build:firefox`,
   `npm run set-version <version>`.
 - Listed AMO submission and unlisted self-distribution are separate workflows;
   select the AMO signing channel accordingly.

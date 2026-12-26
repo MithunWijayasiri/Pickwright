@@ -16,10 +16,11 @@ const coverageOptions: CoverageReportOptions = {
   outputDir: COVERAGE_DIR,
   reports: [['lcovonly', { file: 'lcov.info' }], ['console-summary']],
   sourceFilter: (sourcePath: string) =>
-    sourcePath.startsWith('src/') && !sourcePath.endsWith('.css'),
+    sourcePath.startsWith('extension/src/') && !sourcePath.endsWith('.css'),
+  // Codecov matches paths from the repo root.
   sourcePath: (filePath: string) => {
     const idx = filePath.indexOf('src/');
-    return idx >= 0 ? filePath.slice(idx) : filePath;
+    return idx >= 0 ? `extension/${filePath.slice(idx)}` : filePath;
   },
 };
 

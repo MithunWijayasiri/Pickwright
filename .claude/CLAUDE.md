@@ -2,7 +2,11 @@
 
 Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → Playwright locator string. Locator logic = plain DOM, no Playwright runtime dep.
 
+Extension lives in `extension/`, site in `sites/` (separate npm projects). Paths here and in `.claude/rules/locator-engine.md` are relative to `extension/`, except `.claude/`, `.github/`, `docs/`, `notes/`, `sites/` and rule `paths:` globs (from repo root).
+
 ## Commands
+
+Run from `extension/`; `cd sites` rows from repo root.
 
 | Command | Description |
 |---------|-------------|
@@ -22,7 +26,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - `npx playwright install chromium` once + after every `@playwright/test` version change (incl. pulled Dependabot bumps) — new version can need new Chromium build, `npm install` does not download it.
 - Before push: `check` + `test` + `test:firefox` green; touched `src/locator-engine/` → `test:engine` too.
 - Verify in both browsers yourself before reporting done; never leave "not tested in Firefox" for the user. Window, popup, focus, clipboard or `chrome.*` change → cover it in `tests/firefox/` too: Chromium passing proves nothing about Firefox.
-- Task done → delete leftover `.chrome-profile-test-*` folders in project root.
+- Task done → delete leftover `.chrome-profile-test-*` folders in `extension/`.
 - Picker, focus or clipboard change → also run it in real browsers with the `test-extension` skill: Playwright pages always report focus. Multi-pick cap and Escape copy have no E2E.
 
 ## Code rules
@@ -36,7 +40,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 ## Build and tests
 
 - `src/manifest.json` is the one manifest; `webpack.config.js` transforms it per `TARGET` (Chrome: `service_worker` + `side_panel`; Firefox: `background.scripts` + `sidebar_action` + gecko settings). New context → add a webpack entry.
-- Tests stay out of root `tsconfig.json` (use `tsconfig.test.json`): `ts-loader` builds from root and would pull Playwright's node globals into the bundle typecheck.
+- Tests stay out of `tsconfig.json` (use `tsconfig.test.json`): `ts-loader` builds from it and would pull Playwright's node globals into the bundle typecheck.
 - `test:scripts` lists its test file explicitly: CI's `bash` does not expand `**`. New script test → add it there.
 - PR CI runs jobs by changed path (`changes` job in `ci.yml`); unlisted paths run everything. New file no job reads → list it there.
 - Engine tests run in a real browser, not jsdom: `isVisible` reads layout, and 0×0 rects break uniqueness counts while tests still pass.
@@ -51,7 +55,7 @@ Manifest V3 extension (Chrome + Firefox, one codebase): pick a page element → 
 - `src/popup/` — React popup; also runs as the side panel / Firefox sidebar (`panel.ts`)
 - `src/shared/` — messaging, storage, settings
 - `src/locator-engine/` — `generate.ts` builds candidates → `score.ts` picks lowest-scoring unique one. Rules: `.claude/rules/locator-engine.md`
-- `sites/` — separate Astro site, not covered by root `check`; CI `Site` job builds it. Rules: `.claude/rules/site.md`. Strategy order changed → update `sites/src/data/demo.ts`
+- `sites/` — separate Astro site, not covered by `check`; CI `Site` job builds it. Rules: `.claude/rules/site.md`. Strategy order changed → update `sites/src/data/demo.ts`
 
 ### Messages (`shared/messaging.ts` = types + helpers)
 

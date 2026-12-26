@@ -1,7 +1,7 @@
 // Usage: node run.js <chrome|firefox> <scenario.js>
 const fs = require('fs');
 const path = require('path');
-const { ROOT, button, sleep, startServer, until } = require('./lib');
+const { EXTENSION, button, sleep, startServer, until } = require('./lib');
 
 const BUILDS = { chrome: 'dist', firefox: 'dist-firefox' };
 const TIMEOUT_MS = 60_000;
@@ -11,7 +11,7 @@ async function main() {
   if (!BUILDS[browserName] || !scenarioFile) {
     throw new Error('Usage: node run.js <chrome|firefox> <scenario.js>');
   }
-  if (!fs.existsSync(path.join(ROOT, BUILDS[browserName], 'manifest.json'))) {
+  if (!fs.existsSync(path.join(EXTENSION, BUILDS[browserName], 'manifest.json'))) {
     throw new Error(`${BUILDS[browserName]}/ is not built`);
   }
   const scenario = require(path.resolve(scenarioFile));

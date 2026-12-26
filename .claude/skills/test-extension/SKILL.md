@@ -17,7 +17,7 @@ One scenario file runs in both browsers with the side panel open. Windows only.
 1. Build what is being tested; the runner does not build:
 
    ```bash
-   npm run build && npm run build:firefox
+   (cd extension && npm run build && npm run build:firefox)
    ```
 
 2. Tell the user before a Chrome run: a window opens on top and takes focus for up to a minute; they should not type or click meanwhile. Cursor jumps for each click, then returns. The run replaces their clipboard and does not restore it; locators the extension copies stay in clipboard history (Win+V).
@@ -56,7 +56,7 @@ module.exports = async (s) => {
 | `goto(url)`, `url(host)` | `url()` = secure `127.0.0.1`; `url('insecure.test')` = plain http, no `navigator.clipboard` |
 | `until(fn, label)`, `sleep(ms)`, `log(label, value)`, `browserName` | |
 
-Page is `tests/test-page.html`. Side panel is the only surface: toolbar popup and detached window → existing E2E.
+Page is `extension/tests/test-page.html`. Side panel is the only surface: toolbar popup and detached window → existing E2E.
 
 ## Gotchas
 
@@ -70,4 +70,4 @@ Page is `tests/test-page.html`. Side panel is the only surface: toolbar popup an
 - `is not built`, `timeout: extension` → build missing or broken. Build, rerun.
 - Do not kill a run: it leaves the browser and its temp profile behind. The scenario is cut off after 60 s, then cleanup runs.
 
-New regression found → add an E2E in `tests/` too; scenarios are not run by CI.
+New regression found → add an E2E in `extension/tests/` too; scenarios are not run by CI.

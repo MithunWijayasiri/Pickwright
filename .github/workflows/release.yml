@@ -19,6 +19,10 @@ concurrency: release
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: extension
+
 jobs:
   # AMO signing uses up a version number for good, so everything else waits for this.
   version:
@@ -52,6 +56,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: extension/package-lock.json
       - run: npm ci
       # Chromium + system deps; the test fixtures auto-add --headless=new when CI is set.
       - run: npx playwright install --with-deps chromium
@@ -68,6 +73,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: extension/package-lock.json
       - run: npm ci
       # Uses the Firefox preinstalled on the runner; headless when CI is set.
       - name: Run Firefox E2E suite
@@ -85,6 +91,8 @@ jobs:
       # "Re-run failed jobs" skips the version check, so an old run could sign or overwrite a release.
       - name: Refuse re-runs
         if: ${{ github.run_attempt != 1 }}
+        # Runs before checkout, so extension/ does not exist yet.
+        working-directory: .
         run: |
           echo "::error::Do not re-run a release. Start a new run from master."
           exit 1
@@ -93,6 +101,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: extension/package-lock.json
       - run: npm ci
 
       - name: Build Chrome package
@@ -130,6 +139,6 @@ jobs:
           name: "Pickwright v${{ env.VERSION }}"
           generate_release_notes: true
           files: |
-            pickwright-chrome-v${{ env.VERSION }}.zip
-            pickwright-firefox-v${{ env.VERSION }}.zip
-            release-assets/*.xpi
+            extension/pickwright-chrome-v${{ env.VERSION }}.zip
+            extension/pickwright-firefox-v${{ env.VERSION }}.zip
+            extension/release-assets/*.xpi

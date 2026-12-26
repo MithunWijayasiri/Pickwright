@@ -46,14 +46,14 @@ jobs:
               # First: `*` also matches `/`, so `*.md` below would take the site's changelog pages.
               sites/* | .github/workflows/pages.yml) site=true ;;
               # No CI job reads these.
-              docs/* | notes/* | .claude/* | .githooks/* | *.md | LICENSE | .gitattributes) ;;
-              .github/ISSUE_TEMPLATE/* | .github/FUNDING.yml | .github/dependabot.yml) ;;
+              docs/* | notes/* | .claude/* | extension/.githooks/* | *.md | LICENSE | .gitattributes) ;;
+              .github/ISSUE_TEMPLATE/* | .github/FUNDING.yml | .github/codecov.yml | .github/dependabot.yml) ;;
               .github/workflows/release.yml) ;;
               # Static checks only.
-              scripts/* | .oxlintrc.json | .prettierrc) check=true ;;
+              extension/scripts/* | extension/.oxlintrc.json | extension/.prettierrc) check=true ;;
               # One browser only.
-              tests/firefox/*) check=true firefox=true ;;
-              tests/engine/* | tests/extension.spec.ts) check=true chrome=true ;;
+              extension/tests/firefox/*) check=true firefox=true ;;
+              extension/tests/engine/* | extension/tests/extension.spec.ts) check=true chrome=true ;;
               # Unlisted paths run everything.
               *) check=true chrome=true firefox=true site=true ;;
             esac
@@ -65,12 +65,16 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.check != 'false' }}
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: extension/package-lock.json
       - run: npm ci
       # tsc --noEmit + oxlint + prettier --check + scripts/ unit tests; same command as local `npm run check`.
       - run: npm run check
@@ -88,12 +92,16 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.chrome != 'false' }}
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: extension/package-lock.json
       - run: npm ci
       # Chromium + system deps; the test fixtures auto-add --headless=new when CI is set.
       - run: npx playwright install --with-deps chromium
@@ -104,7 +112,7 @@ jobs:
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/lcov.info
+          files: ./extension/coverage/lcov.info
           disable_search: true
           fail_ci_if_error: false
       # The coverage build is unminified; this run tests the bundle that ships.
@@ -116,12 +124,16 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.firefox != 'false' }}
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: extension/package-lock.json
       - run: npm ci
       # Uses the Firefox preinstalled on the runner; headless when CI is set.
       - name: Run Firefox E2E suite

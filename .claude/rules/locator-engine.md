@@ -1,9 +1,9 @@
 ---
 paths:
-  - "src/locator-engine/**"
-  - "src/content/inspect.ts"
-  - "src/content/picker.ts"
-  - "tests/engine/**"
+  - "extension/src/locator-engine/**"
+  - "extension/src/content/inspect.ts"
+  - "extension/src/content/picker.ts"
+  - "extension/tests/engine/**"
 ---
 
 # Locator-engine rules

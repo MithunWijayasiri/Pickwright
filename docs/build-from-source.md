@@ -6,12 +6,12 @@ Most users should install Pickwright from the [Releases page](https://github.com
 
 ```bash
 git clone https://github.com/MithunWijayasiri/Pickwright.git
-cd Pickwright
+cd Pickwright/extension
 npm ci
 npm run build:chrome
 ```
 
-This produces the Chrome unpacked extension in `dist/`. Build Firefox separately with `npm run build:firefox`; its unpacked extension is in `dist-firefox/`.
+This produces the Chrome unpacked extension in `extension/dist/`. Build Firefox separately with `npm run build:firefox`; its unpacked extension is in `extension/dist-firefox/`. Run every `npm` and `npx` command on this page from `extension/`.
 
 ## Step 2 — Load into Chrome
 
@@ -20,7 +20,7 @@ Build with `npm run build:chrome` before loading the extension.
 1. Open Chrome and go to **`chrome://extensions`**
 2. Enable **Developer mode** using the toggle in the top-right corner
 3. Click **Load unpacked**
-4. Select the **`dist/`** folder inside the project (e.g. `C:\Github\Pickwright\dist`)
+4. Select the **`extension/dist/`** folder inside the project (e.g. `C:\Github\Pickwright\extension\dist`)
 5. Pickwright appears in your extensions list — pin it via the puzzle-piece icon in the toolbar for easy access
 
 > **Note:** You must reload the extension (`chrome://extensions` → refresh icon) and refresh the target page any time you rebuild.
@@ -31,7 +31,7 @@ Build with `npm run build:firefox` before loading the extension.
 
 1. Open Firefox and go to **`about:debugging#/runtime/this-firefox`**
 2. Click **Load Temporary Add-on…**
-3. Select the **`dist-firefox/manifest.json`** file (not the folder) inside the project
+3. Select the **`extension/dist-firefox/manifest.json`** file (not the folder) inside the project
 4. Pickwright appears under **Temporary Extensions** and is pinned to the toolbar
 
 > **Note:** Temporary add-ons are removed when Firefox restarts — reload them the same way after each restart. After rebuilding, click **Reload** on the add-on in `about:debugging` and refresh the target page. Requires Firefox 140 or later.
@@ -57,7 +57,7 @@ Build with `npm run build:firefox` before loading the extension.
 ### Development Workflow
 
 1. Run `npm run dev` — webpack watches for changes and rebuilds automatically
-2. Edit files in `src/`
+2. Edit files in `extension/src/`
 3. Go to `chrome://extensions` and click the **refresh icon** on Pickwright
 4. Refresh the target page and test
 
