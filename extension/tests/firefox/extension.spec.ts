@@ -71,8 +71,8 @@ test.describe('Pickwright Firefox extension', () => {
     }
   }
 
-  /** Opens the toolbar popup and clicks the matching header button. */
-  async function clickToolbarAction(ariaLabel: string): Promise<void> {
+  /** Opens the toolbar popup, clicks the matching header button, and returns where the popup was. */
+  async function clickToolbarAction(ariaLabel: string): Promise<{ x: number; y: number }> {
     await inBrowserUi(
       `CustomizableUI.addWidgetToArea(arguments[0], 'nav-bar');
        document.getElementById(arguments[0])
@@ -83,10 +83,14 @@ test.describe('Pickwright Firefox extension', () => {
     await expect
       .poll(() => inBrowserUi<number>(`return ${popup}?.getBoundingClientRect().height ?? 0`))
       .toBeGreaterThan(200);
+    const position = await inBrowserUi<{ x: number; y: number }>(
+      `return { x: ${popup}.screenX, y: ${popup}.screenY };`,
+    );
     await inBrowserUi(
       `${popup}.messageManager.loadFrameScript('data:,' + encodeURIComponent(arguments[0]), false);`,
       `content.document.querySelector(${JSON.stringify(`[aria-label="${ariaLabel}"]`)}).click()`,
     );
+    return position;
   }
 
   /** Opens the Pickwright sidebar from the toolbar popup. */
@@ -144,6 +148,21 @@ test.describe('Pickwright Firefox extension', () => {
     ).toBe(false);
   });
 
+  test('sidebar has no horizontal overflow at its narrowest', async () => {
+    await openSidebarFromToolbar();
+    const width = () => inSidebar<number>('return doc.defaultView.innerWidth');
+    const overflow = () => inSidebar<number>('return doc.defaultView.scrollMaxX');
+    await inBrowserUi(`document.getElementById('sidebar-box').style.width = '10px'`);
+    await expect.poll(width).toBeLessThan(280);
+    expect(await overflow()).toBe(0);
+
+    await inSidebar(`doc.querySelector('[aria-label="Settings"]').click()`);
+    await expect
+      .poll(() => inSidebar<boolean>(`return Boolean(doc.querySelector('.set-list'))`))
+      .toBe(true);
+    expect(await overflow()).toBe(0);
+  });
+
   test('picking from the sidebar shows the locator', async () => {
     await openSidebarFromToolbar();
     await inSidebar(
@@ -163,7 +182,10 @@ test.describe('Pickwright Firefox extension', () => {
 
   test('new window opens from the toolbar popup, picks an element, and is reused', async () => {
     const pageHandle = await driver.getWindowHandle();
-    await clickToolbarAction('Open in new window');
+    const browser = await driver.manage().window().getRect();
+    const popup = await clickToolbarAction('Open in new window');
+    // The popup hangs from the toolbar's right end, far from the screen's top left.
+    expect(popup.x).toBeGreaterThan(browser.x + browser.width / 2);
 
     await expect.poll(async () => (await driver.getAllWindowHandles()).length).toBe(2);
     const handles = await driver.getAllWindowHandles();
@@ -171,6 +193,12 @@ test.describe('Pickwright Firefox extension', () => {
     await driver.switchTo().window(panelHandle);
 
     await expect.poll(() => driver.getCurrentUrl()).toContain('popup.html?targetWindow=');
+    // Window frames and screen edges shift it by a few pixels.
+    const distanceFromPopup = async () => {
+      const { x, y } = await driver.manage().window().getRect();
+      return Math.max(Math.abs(x - popup.x), Math.abs(y - popup.y));
+    };
+    await expect.poll(distanceFromPopup).toBeLessThan(40);
     await expect
       .poll(() => driver.executeScript<boolean>(() => document.body.classList.contains('panel')))
       .toBe(true);
@@ -193,9 +221,15 @@ test.describe('Pickwright Firefox extension', () => {
 
     // Clicking "Open in new window" again focuses the existing window instead of opening a second.
     await driver.switchTo().window(pageHandle);
+    await driver.switchTo().window(panelHandle);
+    await driver.manage().window().setRect({ x: 100, y: 80 });
+    const movedTo = await driver.manage().window().getRect();
+    await driver.switchTo().window(pageHandle);
     await clickToolbarAction('Open in new window');
     await driver.sleep(500);
     expect(await driver.getAllWindowHandles()).toHaveLength(2);
+    await driver.switchTo().window(panelHandle);
+    expect(await driver.manage().window().getRect()).toEqual(movedTo);
   });
 
   test('a pick from the sidebar reaches the clipboard and history', async () => {

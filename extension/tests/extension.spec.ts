@@ -470,6 +470,10 @@ test.describe('Pickwright Chrome Extension E2E', () => {
   }) => {
     const popupUrl = `chrome-extension://${extensionId}/popup.html`;
     const popupPage = await extensionContext.newPage();
+    // A tab reports the browser window's position, so stand in for the toolbar popup's.
+    await popupPage.addInitScript(() => {
+      Object.defineProperties(window, { screenX: { value: 200 }, screenY: { value: 60 } });
+    });
     await popupPage.goto(popupUrl);
 
     const panelOpened = extensionContext.waitForEvent('page');
@@ -479,6 +483,13 @@ test.describe('Pickwright Chrome Extension E2E', () => {
 
     try {
       expect(panel.url()).toContain(`${popupUrl}?targetWindow=`);
+      const position = () =>
+        panel.evaluate(async () => {
+          const { left, top } = await chrome.windows.getCurrent();
+          return { left, top };
+        });
+      // Headless CI's 800x600 screen leaves a 600px-high window no room below the top.
+      await expect.poll(position).toEqual({ left: 200, top: process.env.CI ? 0 : 60 });
       await expect(panel.locator('body')).toHaveClass(/panel/);
       await expect(panel.getByRole('button', { name: 'Settings' })).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Open in side panel' })).toBeHidden();
@@ -497,10 +508,33 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       // Clicking "Open in new window" again focuses the existing window instead of opening a second.
       const secondPopup = await extensionContext.newPage();
       await secondPopup.goto(popupUrl);
+      const openedAt = await position();
       const secondClosed = secondPopup.waitForEvent('close');
       await secondPopup.getByRole('button', { name: 'Open in new window' }).click();
       await secondClosed;
       expect(extensionContext.pages().filter((p) => p.url().startsWith(popupUrl))).toHaveLength(1);
+      expect(await position()).toEqual(openedAt);
+    } finally {
+      await panel.close();
+    }
+  });
+
+  test('new window still opens when the popup position is off screen', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const popupPage = await extensionContext.newPage();
+    await popupPage.addInitScript(() => {
+      Object.defineProperties(window, { screenX: { value: 99999 }, screenY: { value: 99999 } });
+    });
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+
+    const panelOpened = extensionContext.waitForEvent('page');
+    await popupPage.getByRole('button', { name: 'Open in new window' }).click();
+    const panel = await panelOpened;
+
+    try {
+      expect(panel.url()).toContain('popup.html?targetWindow=');
     } finally {
       await panel.close();
     }
@@ -617,7 +651,66 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       const list = await panel.locator('.history-list').boundingBox();
       expect(list!.y + list!.height).toBeCloseTo(900, 0);
       expect(list!.width).toBeCloseTo(420, 0);
+
+      await panel.getByRole('button', { name: 'Settings' }).click();
+      const footer = await panel.locator('.set-foot').boundingBox();
+      expect(footer!.y + footer!.height).toBeCloseTo(900, 0);
     } finally {
+      await panel.close();
+    }
+  });
+
+  test('side panel has no horizontal overflow at its narrowest', async ({
+    extensionContext,
+    extensionId,
+  }) => {
+    const panel = await extensionContext.newPage();
+    // Firefox's narrowest sidebar leaves just under 200px at 125% display scaling.
+    await panel.setViewportSize({ width: 199, height: 900 });
+    await panel.goto(`chrome-extension://${extensionId}/popup.html?panel=1`);
+    const before = await panel.evaluate(() => chrome.storage.local.get('pickwright_history'));
+    const name = 'AnAccessibleNameWithoutAnyBreakThatIsFarWiderThanThePanel';
+    const pick = {
+      timestamp: 1,
+      locator: `getByRole('button', { name: '${name}' })`,
+      tag: 'custom-element-with-a-long-tag-name',
+      textSnippet: name,
+      strategy: 'getByRole',
+      alternatives: [`getByTestId('${name}')`],
+    };
+    // The page and the containers that scroll or clip sideways.
+    const overflowing = () =>
+      panel.evaluate(() =>
+        [
+          document.documentElement,
+          ...document.querySelectorAll('.body, .history-list, .row-tag, .group-head, .set-list'),
+        ]
+          .filter((el) => el.scrollWidth > el.clientWidth)
+          .map((el) => el.className || el.tagName),
+      );
+
+    try {
+      await panel.evaluate((p) => {
+        const url = 'http://example.test/';
+        const group = { url, timestamp: 2, sessionId: 'narrow', picks: [p, p] };
+        return chrome.storage.local.set({ pickwright_history: [group, { ...p, url }] });
+      }, pick);
+      await panel.reload();
+      await panel.locator('.group-toggle').click();
+      await expect(panel.locator('.row-sub')).toHaveCount(2);
+      expect(await overflowing()).toEqual([]);
+
+      await panel.getByRole('button', { name: 'Settings' }).click();
+      expect(await overflowing()).toEqual([]);
+      // One line each: a wrapped label is at least twice as tall.
+      for (const label of await panel.locator('.set-foot a, .seg-btn').all()) {
+        expect((await label.boundingBox())!.height).toBeLessThan(26);
+      }
+    } finally {
+      await panel.evaluate(async (saved) => {
+        await chrome.storage.local.remove('pickwright_history');
+        await chrome.storage.local.set(saved);
+      }, before);
       await panel.close();
     }
   });
@@ -923,7 +1016,7 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     }
   });
 
-  test('settings keep the height of the main view, down to a usable minimum', async ({
+  test('settings keep their natural height whatever the main view shows', async ({
     extensionContext,
     extensionId,
   }) => {
@@ -937,8 +1030,19 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       const openSettings = popupPage.getByRole('button', { name: 'Settings' });
       const back = popupPage.getByRole('button', { name: 'Back' });
       const rateLink = popupPage.getByRole('link', { name: 'Rate Pickwright' });
+      const githubLink = popupPage.getByRole('link', { name: 'View on GitHub' });
       const emptyMessage = popupPage.getByText('No locators yet');
       const bodyHeight = async () => (await popupPage.locator('.body').boundingBox())!.height;
+      const settingsHeight = async () => {
+        await openSettings.click();
+        await expect(rateLink).toBeInViewport();
+        const height = await bodyHeight();
+        // A capped list scrolls, so its last row stays reachable.
+        await githubLink.scrollIntoViewIfNeeded();
+        await expect(githubLink).toBeInViewport();
+        await back.click();
+        return height;
+      };
       const storedHistory = () =>
         popupPage.evaluate(
           async () =>
@@ -949,25 +1053,16 @@ test.describe('Pickwright Chrome Extension E2E', () => {
 
       await expect(historyToggle).toBeVisible();
       const expandedHeight = await bodyHeight();
-      await openSettings.click();
-      expect(await bodyHeight()).toBeCloseTo(expandedHeight, 0);
-      await back.click();
+      const natural = await settingsHeight();
 
       await historyToggle.click();
-      const collapsedHeight = await bodyHeight();
-      expect(collapsedHeight).toBeLessThan(expandedHeight);
-      await openSettings.click();
-      expect(await bodyHeight()).toBeCloseTo(collapsedHeight, 0);
-
-      // The list scrolls inside that height, so the last row and the footer stay reachable.
-      await popupPage.getByRole('link', { name: 'View on GitHub' }).scrollIntoViewIfNeeded();
-      await expect(popupPage.getByRole('link', { name: 'View on GitHub' })).toBeInViewport();
-      await expect(rateLink).toBeInViewport();
-      await back.click();
+      expect(await bodyHeight()).toBeLessThan(expandedHeight);
+      expect(await settingsHeight()).toBeCloseTo(natural, 0);
       await historyToggle.click();
 
       const entries = await storedHistory();
       await openSettings.click();
+      expect((await popupPage.locator('.set-list').boundingBox())!.height).toBeCloseTo(380, 0);
       const historyGroup = popupPage.getByRole('radiogroup', { name: 'History' });
       await historyGroup.getByRole('radio', { name: 'Off' }).click();
       await expect.poll(storedHistory).toEqual([]);
@@ -976,13 +1071,13 @@ test.describe('Pickwright Chrome Extension E2E', () => {
       // The last picked locator is still shown, so the empty message would contradict it.
       await expect(popupPage.locator('.result')).toBeVisible();
       await expect(emptyMessage).toBeHidden();
+      expect(await settingsHeight()).toBeCloseTo(natural, 0);
 
       await popupPage.reload();
       await expect(emptyMessage).toBeVisible();
       await expect(historyToggle).toBeHidden();
-      expect(await bodyHeight()).toBeLessThan(200);
-      await openSettings.click();
-      expect(await bodyHeight()).toBeCloseTo(200, 0);
+      expect(await bodyHeight()).toBeLessThan(natural);
+      expect(await settingsHeight()).toBeCloseTo(natural, 0);
 
       // Entries left behind by a failed clear stay out of the list while history is off.
       await popupPage.evaluate((h) => chrome.storage.local.set({ pickwright_history: h }), entries);

@@ -78,12 +78,29 @@ export async function openWindow(): Promise<void> {
       }
     }
     const { id } = await chrome.windows.getCurrent();
-    await chrome.windows.create({
+    // In a Firefox popup, screenX/screenY are the browser window's position.
+    const { mozInnerScreenX = screenX, mozInnerScreenY = screenY } = window as Window & {
+      mozInnerScreenX?: number;
+      mozInnerScreenY?: number;
+    };
+    const options = {
       url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
-      type: 'popup',
+      type: 'popup' as const,
       width: WINDOW_WIDTH,
       height: WINDOW_HEIGHT,
-    });
+    };
+    try {
+      await chrome.windows.create({
+        ...options,
+        left: Math.round(mozInnerScreenX),
+        top: Math.round(mozInnerScreenY),
+      });
+    } catch (err) {
+      // Chrome rejects a window that would be less than 50% on screen.
+      if (!String(err).includes('Invalid value for bounds')) throw err;
+      console.warn(err);
+      await chrome.windows.create(options);
+    }
     window.close();
   } catch (err) {
     isOpeningWindow = false;

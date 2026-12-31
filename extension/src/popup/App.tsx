@@ -50,11 +50,6 @@ const getInitialTheme = (): Theme =>
 
 const HISTORY_COLLAPSED_KEY = 'pw-history-collapsed';
 
-// Settings take the main view's height. Min: with no locators the main view is too short
-// for settings. Max: the browser's 600px popup limit, less the header.
-const MIN_SETTINGS_HEIGHT = 200;
-const MAX_SETTINGS_HEIGHT = 560;
-
 const IS_FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension:');
 const REPO_URL = 'https://github.com/MithunWijayasiri/Pickwright';
 const STORE_URL = IS_FIREFOX
@@ -129,9 +124,7 @@ const App = () => {
     () => localStorage.getItem(HISTORY_COLLAPSED_KEY) === 'true',
   );
   const [view, setView] = useState<View>('main');
-  const bodyRef = useRef<HTMLDivElement>(null);
   const latestSyncId = useRef(0);
-  const [settingsHeight, setSettingsHeight] = useState(MIN_SETTINGS_HEIGHT);
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS);
   const [shortcut, setShortcut] = useState('');
 
@@ -147,12 +140,6 @@ const App = () => {
   const toggleHistory = () => {
     localStorage.setItem(HISTORY_COLLAPSED_KEY, String(!historyCollapsed));
     setHistoryCollapsed(!historyCollapsed);
-  };
-
-  const openSettings = () => {
-    const mainHeight = bodyRef.current?.getBoundingClientRect().height ?? 0;
-    setSettingsHeight(Math.min(Math.max(mainHeight, MIN_SETTINGS_HEIGHT), MAX_SETTINGS_HEIGHT));
-    setView('settings');
   };
 
   const syncPickerState = async () => {
@@ -479,7 +466,7 @@ const App = () => {
               )}
               <button
                 className="hd-btn"
-                onClick={openSettings}
+                onClick={() => setView('settings')}
                 title="Settings"
                 aria-label="Settings"
               >
@@ -490,11 +477,7 @@ const App = () => {
         )}
       </header>
 
-      <div
-        className="body"
-        ref={bodyRef}
-        style={!isPanel && view === 'settings' ? { height: settingsHeight } : undefined}
-      >
+      <div className="body">
         {view === 'settings' ? (
           <div className="settings">
             <div className="set-list">
