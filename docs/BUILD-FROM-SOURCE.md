@@ -11,7 +11,7 @@ npm ci
 npm run build:chrome
 ```
 
-This produces the Chrome unpacked extension in `extension/dist/`. Build Firefox separately with `npm run build:firefox`; its unpacked extension is in `extension/dist-firefox/`. Run every `npm` and `npx` command on this page from `extension/`.
+This produces the Chrome unpacked extension in `extension/dist/`. Build Firefox separately with `npm run build:firefox`; its unpacked extension is in `extension/dist-firefox/`. Run every `npm` and `npx` command on this page from `extension/`, except those under [Website](#website).
 
 ## Step 2 — Load into Chrome
 
@@ -40,7 +40,7 @@ Build with `npm run build:firefox` before loading the extension.
 
 ### Prerequisites
 
-- Node.js 22.12+
+- Node.js 22.12+ (22.23.4+ for the [website](#website))
 - npm 9+
 
 ### Commands

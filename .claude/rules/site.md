@@ -8,8 +8,8 @@ paths:
 
 ## Build and deploy
 
-- Served from `/Pickwright` (GitHub Pages) and `/` (Vercel) → start asset and internal links with `BASE` (`src/base.ts`); hard-coded `/assets/...` breaks only the Pages build. Base or link change → build with both bases (commands in `docs/BUILD-FROM-SOURCE.md`).
-- New page → pass `path` to `Base.astro`, or it canonicalizes to the home page.
+- Served from `/Pickwright` (GitHub Pages) and `/` (Vercel) → start asset and internal links with `BASE` (`src/base.ts`); hard-coded `/assets/...` breaks only the Pages build. Home-section links → `${BASE}/#id`, never bare `#id`, which breaks on `/changelog/`. Base or link change → build with both bases (commands in `docs/BUILD-FROM-SOURCE.md`).
+- New page → pass `path` to `Base.astro` with a trailing slash and no leading one (`path="about/"`), or its canonical URL is wrong; without `path` it canonicalizes to the home page.
 - Never move `og.png` (store listings link it) or the README banner in `sites/public/assets/`.
 - Astro bump → match `engines.node` in `sites/package.json` to Astro's own.
 - `overrides` in `sites/package.json` force patched `css-select` / `css-what`. Remove once `svgo` itself depends on patched versions.
@@ -27,5 +27,5 @@ paths:
 ## Content
 
 - Each section makes one point, or readers get lost in locators. No strategy table or tier list on the page; link to the priority table in `docs/BUILD-FROM-SOURCE.md`.
-- Every locator shown is what the engine really returns, without a `page.` prefix. Compare section runs its locators live; never script the outcome.
+- Every Pickwright locator shown is what the engine really returns, without a `page.` prefix (only test code adds it). Compare section runs its locators live; never script the outcome.
 - Demo shows picking only, no popup/history/multi-pick; the whole card fits a 900px-high window. It plays itself → a pick must never change page height, or the page jumps.

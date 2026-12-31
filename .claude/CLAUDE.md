@@ -5,12 +5,11 @@ Guide to what the code does not show. Look up stack, scripts and structure in th
 - `extension/`: Manifest V3 extension (Chrome + Firefox, one codebase), pick a page element → Playwright locator string. `sites/`: landing page, separate npm project. Run commands from the folder being changed.
 - Paths here and in `.claude/rules/` are relative to `extension/`, except `.claude/`, `.github/`, `docs/`, `notes/`, `sites/` and rule `paths:` globs (from repo root). In `site.md`, `src/` means `sites/src/`.
 - `.claude/rules/` load by path. Change contradicts or extends a rule or this file → update it in the same change. Add only what the code cannot show.
-- Before building a feature → check how an established open-source repo already solves it, and adapt the good parts here. Start from `notes/REFERENCE.md` (known repos, what each is good for, patterns learned); useful new repo or pattern → add it there. Check the license first: GPL or custom → port the idea, never copy code.
 - `notes/` is local-only (gitignored; missing in cloud sessions and new worktrees) → never reference it from other tracked files.
 
 ## Checks
 
-- Before push: `npm run check` + `npm run test` + `npm run test:firefox` green; touched `src/locator-engine/` → `npm run test:engine` too. `check` does not cover `sites/` → `npm run build` there.
+- Before push, from `extension/`: `npm run check` + `npm run test` + `npm run test:firefox` green; touched `src/locator-engine/` → `npm run test:engine` too. `check` does not cover `sites/` → for site changes, `npm run build` from `sites/`.
 - Verify in both browsers yourself before reporting done; never leave "not tested in Firefox" for the user.
 - Window, popup, focus, clipboard or `chrome.*` change → cover it in `tests/firefox/` too: Chromium passing proves nothing about Firefox.
 - Picker, focus or clipboard change → also run it with the `test-extension` skill: Playwright pages always report focus. Multi-pick cap and Escape copy have no E2E.
