@@ -6,6 +6,7 @@ interface FirefoxSidebarAction {
 
 const TARGET_PARAM = 'targetWindow';
 const PANEL_WINDOW_KEY = 'panelWindowId';
+const POSITION_PARAM = 'position';
 const WINDOW_WIDTH = 380;
 const WINDOW_HEIGHT = 600;
 
@@ -83,18 +84,19 @@ export async function openWindow(): Promise<void> {
       mozInnerScreenX?: number;
       mozInnerScreenY?: number;
     };
+    const position = { left: Math.round(mozInnerScreenX), top: Math.round(mozInnerScreenY) };
+    // Firefox scales this position by the primary monitor's factor, and can close the popup
+    // before create() resolves, so the new window moves itself there.
+    const move =
+      'mozInnerScreenX' in window ? `&${POSITION_PARAM}=${position.left},${position.top}` : '';
     const options = {
-      url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}`),
+      url: chrome.runtime.getURL(`popup.html?${TARGET_PARAM}=${id}${move}`),
       type: 'popup' as const,
       width: WINDOW_WIDTH,
       height: WINDOW_HEIGHT,
     };
     try {
-      await chrome.windows.create({
-        ...options,
-        left: Math.round(mozInnerScreenX),
-        top: Math.round(mozInnerScreenY),
-      });
+      await chrome.windows.create({ ...options, ...position });
     } catch (err) {
       // Chrome rejects a window that would be less than 50% on screen.
       if (!String(err).includes('Invalid value for bounds')) throw err;
@@ -137,5 +139,12 @@ export async function initPanel(onChange: () => void): Promise<void> {
     chrome.tabs.onUpdated.addListener((_tabId, { status }, tab) => {
       if (status === 'complete' && tab.active && tab.windowId === targetWindowId) onChange();
     });
+    const position = params.get(POSITION_PARAM);
+    if (position) {
+      // A reload must not move the window back.
+      history.replaceState(null, '', `?${TARGET_PARAM}=${targetParam}`);
+      const [left, top] = position.split(',').map(Number);
+      await chrome.windows.update(ownId!, { left, top });
+    }
   }
 }

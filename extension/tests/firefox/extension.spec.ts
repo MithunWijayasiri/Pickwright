@@ -199,6 +199,21 @@ test.describe('Pickwright Firefox extension', () => {
       return Math.max(Math.abs(x - popup.x), Math.abs(y - popup.y));
     };
     await expect.poll(distanceFromPopup).toBeLessThan(40);
+
+    // The window also moves itself, which only matters across display scales. CI has one,
+    // so ask for another position directly.
+    await expect.poll(() => driver.getCurrentUrl()).not.toContain('position=');
+    const position = async () => {
+      const { x, y } = await driver.manage().window().getRect();
+      return { x, y };
+    };
+    await driver.get(`${await driver.getCurrentUrl()}&position=200,100`);
+    await expect.poll(position).toEqual({ x: 200, y: 100 });
+    // A reload must not move it back.
+    await driver.manage().window().setRect({ x: 120, y: 90 });
+    await driver.navigate().refresh();
+    await driver.sleep(500);
+    expect(await position()).toEqual({ x: 120, y: 90 });
     await expect
       .poll(() => driver.executeScript<boolean>(() => document.body.classList.contains('panel')))
       .toBe(true);
