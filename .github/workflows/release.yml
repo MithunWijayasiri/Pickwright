@@ -1,17 +1,11 @@
 name: Release
 
 # Manually-triggered release of the version already in package.json on master.
-# Builds Chrome + Firefox packages, signs the Firefox build via AMO, and tags +
-# publishes a GitHub Release — but only after the E2E suite passes. Every job
-# checks out the commit the run was started from.
+# Builds Chrome + Firefox packages, then tags + publishes a GitHub Release — but
+# only after the E2E suite passes. Every job checks out the commit the run was
+# started from. Stores are uploaded by hand, see docs/RELEASE.md.
 on:
   workflow_dispatch:
-    inputs:
-      firefox_sign:
-        description: 'Sign the Firefox build via AMO (needs AMO_JWT_ISSUER / AMO_JWT_SECRET secrets)'
-        required: true
-        default: true
-        type: boolean
 
 # A second run waits, then fails on the tag the first one created.
 concurrency: release
@@ -24,7 +18,6 @@ defaults:
     working-directory: extension
 
 jobs:
-  # AMO signing uses up a version number for good, so everything else waits for this.
   version:
     name: Check version
     runs-on: ubuntu-latest
@@ -88,7 +81,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      # "Re-run failed jobs" skips the version check, so an old run could sign or overwrite a release.
+      # "Re-run failed jobs" skips the version check, so an old run could overwrite a release.
       - name: Refuse re-runs
         if: ${{ github.run_attempt != 1 }}
         # Runs before checkout, so extension/ does not exist yet.
@@ -114,22 +107,6 @@ jobs:
       - name: Zip Firefox package
         run: cd dist-firefox && zip -r "../pickwright-firefox-v$VERSION.zip" . && cd ..
 
-      - name: Sign Firefox build (AMO)
-        if: ${{ inputs.firefox_sign }}
-        run: |
-          npx web-ext sign \
-            --source-dir=dist-firefox \
-            --artifacts-dir=web-ext-artifacts \
-            --channel=unlisted \
-            --api-key="${{ secrets.AMO_JWT_ISSUER }}" \
-            --api-secret="${{ secrets.AMO_JWT_SECRET }}"
-
-      - name: Collect signed .xpi
-        if: ${{ inputs.firefox_sign }}
-        run: |
-          mkdir -p release-assets
-          cp web-ext-artifacts/*.xpi "release-assets/pickwright-firefox-v$VERSION.xpi"
-
       # Publishing the release creates the tag at target_commitish.
       - name: Create GitHub Release
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
@@ -141,4 +118,3 @@ jobs:
           files: |
             extension/pickwright-chrome-v${{ env.VERSION }}.zip
             extension/pickwright-firefox-v${{ env.VERSION }}.zip
-            extension/release-assets/*.xpi

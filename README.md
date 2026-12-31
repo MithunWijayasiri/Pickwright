@@ -36,8 +36,11 @@ Download the package for your browser from the [latest release](https://github.c
 
 **Firefox**
 
-1. Open `about:addons`.
-2. Click the gear icon, then **Install Add-on From File**, and select `pickwright-firefox-v<version>.xpi`.
+1. Unzip `pickwright-firefox-v<version>.zip`.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and select `manifest.json` in the unzipped folder.
+
+Firefox removes a temporary add-on when it restarts. For a permanent install, use Firefox Add-ons.
 
 </details>
 
