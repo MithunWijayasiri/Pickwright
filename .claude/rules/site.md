@@ -13,7 +13,7 @@ paths:
 - Never move `og.png` (store listings link it) or the README banner in `sites/public/assets/`.
 - Astro bump → match `engines.node` in `sites/package.json` to Astro's own.
 - `overrides` in `sites/package.json` force patched `css-select` / `css-what`. Remove once `svgo` itself depends on patched versions.
-- After a release: add `src/data/changelog/v<version>.md` with `date: September 30, 2026` style frontmatter + user-facing notes from the published GitHub release. Heading and release link are generated.
+- After a release: add `src/data/changelog/v<version>.md` with `date: September 30, 2026` style frontmatter + user-facing notes from the published GitHub release, trimmed to short bullets (one or two sentences each, no paragraphs). Heading and release link are generated.
 
 ## Design
 
