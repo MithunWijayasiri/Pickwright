@@ -99,9 +99,9 @@ body {
   background: var(--surface-base);
 }
 
+/* No min-width: Firefox's narrowest sidebar leaves just under 200px. */
 body.panel {
   width: auto;
-  min-width: 280px;
 }
 
 /* Side panel fills the browser-controlled viewport; history and settings take spare height. */
@@ -137,6 +137,10 @@ body.panel {
 
 .panel .history-list {
   flex: 1;
+  max-height: none;
+}
+
+.panel .set-list {
   max-height: none;
 }
 
@@ -253,6 +257,7 @@ body.panel {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--type-role);
+  overflow-wrap: anywhere;
 }
 
 /* Large locator display */
@@ -674,6 +679,7 @@ body.panel {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-faint);
+  overflow-wrap: anywhere;
 }
 
 .row-copy {
@@ -700,6 +706,7 @@ body.panel {
 /* ---------- Multi-pick group rows ---------- */
 .group-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 5px 14px 5px 0;
@@ -707,8 +714,7 @@ body.panel {
 }
 
 .group-toggle {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -731,8 +737,13 @@ body.panel {
   margin-top: 0;
 }
 
+.group-head .btn-copy-result {
+  margin-left: auto;
+}
+
 .group-title {
   flex: 1;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-body);
@@ -767,6 +778,7 @@ body.panel {
 
 .set-list {
   flex: 1;
+  max-height: 380px;
   overflow-y: auto;
 }
 
@@ -859,6 +871,7 @@ body.panel {
 
 .seg-btn {
   flex: 1;
+  white-space: nowrap;
   padding: 5px 8px;
   border: none;
   border-radius: 3px;
@@ -882,6 +895,22 @@ body.panel {
 .seg-btn.on {
   color: var(--accent);
   background: var(--accent-lo);
+}
+
+/* ---------- Narrow sidebar ---------- */
+@media (max-width: 240px) {
+  .seg-btn {
+    padding-inline: 4px;
+  }
+
+  .set-foot {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .set-foot-sep {
+    display: none;
+  }
 }
 
 .hd-btn:focus-visible,
