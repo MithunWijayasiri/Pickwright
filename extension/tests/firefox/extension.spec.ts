@@ -71,6 +71,10 @@ test.describe('Pickwright Firefox extension', () => {
     }
   }
 
+  const popup = "document.querySelector('browser.webextension-popup-browser')";
+  const popupHeight = () =>
+    inBrowserUi<number>(`return ${popup}?.getBoundingClientRect().height ?? 0`);
+
   /** Opens the toolbar popup, clicks the matching header button, and returns where the popup was. */
   async function clickToolbarAction(ariaLabel: string): Promise<{ x: number; y: number }> {
     await inBrowserUi(
@@ -79,10 +83,7 @@ test.describe('Pickwright Firefox extension', () => {
          .querySelector('.unified-extensions-item-action-button').click();`,
       WIDGET_ID,
     );
-    const popup = "document.querySelector('browser.webextension-popup-browser')";
-    await expect
-      .poll(() => inBrowserUi<number>(`return ${popup}?.getBoundingClientRect().height ?? 0`))
-      .toBeGreaterThan(200);
+    await expect.poll(popupHeight).toBeGreaterThan(200);
     const position = await inBrowserUi<{ x: number; y: number }>(
       `return { x: ${popup}.screenX, y: ${popup}.screenY };`,
     );
@@ -148,6 +149,12 @@ test.describe('Pickwright Firefox extension', () => {
     ).toBe(false);
   });
 
+  test('settings in the toolbar popup are taller than an empty main view', async () => {
+    await clickToolbarAction('Settings');
+    // The 380px list plus header and footer; the empty main view is far shorter.
+    await expect.poll(popupHeight).toBeGreaterThan(400);
+  });
+
   test('sidebar has no horizontal overflow at its narrowest', async () => {
     await openSidebarFromToolbar();
     const width = () => inSidebar<number>('return doc.defaultView.innerWidth');
@@ -161,6 +168,12 @@ test.describe('Pickwright Firefox extension', () => {
       .poll(() => inSidebar<boolean>(`return Boolean(doc.querySelector('.set-list'))`))
       .toBe(true);
     expect(await overflow()).toBe(0);
+    // Settings fill the sidebar down to its bottom edge.
+    expect(
+      await inSidebar<number>(
+        `return doc.defaultView.innerHeight - doc.querySelector('.set-foot').getBoundingClientRect().bottom`,
+      ),
+    ).toBeCloseTo(0, 0);
   });
 
   test('picking from the sidebar shows the locator', async () => {
@@ -219,6 +232,16 @@ test.describe('Pickwright Firefox extension', () => {
       .toBe(true);
     expect(await driver.findElements(By.css('[aria-label="Open in side panel"]'))).toHaveLength(0);
     expect(await driver.findElements(By.css('[aria-label="Open in new window"]'))).toHaveLength(0);
+
+    // Settings fill the window down to its bottom edge.
+    await driver.findElement(By.css('[aria-label="Settings"]')).click();
+    await driver.wait(until.elementLocated(By.css('.set-foot')), 5000);
+    expect(
+      await driver.executeScript<number>(
+        () => innerHeight - document.querySelector('.set-foot')!.getBoundingClientRect().bottom,
+      ),
+    ).toBeCloseTo(0, 0);
+    await driver.findElement(By.css('[aria-label="Back"]')).click();
 
     const pickButton = By.xpath("//button[contains(., 'Pick element')]");
     await driver.wait(until.elementLocated(pickButton), 5000).click();

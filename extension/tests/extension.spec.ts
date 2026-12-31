@@ -471,8 +471,9 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     const popupUrl = `chrome-extension://${extensionId}/popup.html`;
     const popupPage = await extensionContext.newPage();
     // A tab reports the browser window's position, so stand in for the toolbar popup's.
+    // At the top edge, the window fits without the browser moving it up on a short screen.
     await popupPage.addInitScript(() => {
-      Object.defineProperties(window, { screenX: { value: 200 }, screenY: { value: 60 } });
+      Object.defineProperties(window, { screenX: { value: 200 }, screenY: { value: 0 } });
     });
     await popupPage.goto(popupUrl);
 
@@ -488,8 +489,7 @@ test.describe('Pickwright Chrome Extension E2E', () => {
           const { left, top } = await chrome.windows.getCurrent();
           return { left, top };
         });
-      // Headless CI's 800x600 screen leaves a 600px-high window no room below the top.
-      await expect.poll(position).toEqual({ left: 200, top: process.env.CI ? 0 : 60 });
+      await expect.poll(position).toEqual({ left: 200, top: 0 });
       await expect(panel.locator('body')).toHaveClass(/panel/);
       await expect(panel.getByRole('button', { name: 'Settings' })).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Open in side panel' })).toBeHidden();
@@ -673,7 +673,7 @@ test.describe('Pickwright Chrome Extension E2E', () => {
     const pick = {
       timestamp: 1,
       locator: `getByRole('button', { name: '${name}' })`,
-      tag: 'custom-element-with-a-long-tag-name',
+      tag: 'custom-elementwithalongunhyphenatedtagname',
       textSnippet: name,
       strategy: 'getByRole',
       alternatives: [`getByTestId('${name}')`],

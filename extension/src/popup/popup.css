@@ -257,6 +257,7 @@ body.panel {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--type-role);
+  overflow-wrap: anywhere;
 }
 
 /* Large locator display */
