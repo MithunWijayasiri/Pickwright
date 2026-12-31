@@ -1,6 +1,6 @@
 # Privacy Policy for Pickwright
 
-_Last updated: 23 December 2026_
+_Last updated: 1 January 2027_
 
 Pickwright ("the extension") lets you pick page elements and generate
 Playwright-friendly locators. This policy states what it does and does not do
@@ -63,6 +63,8 @@ only waits for the toggle message. It neither reads nor modifies the page.
     copy-on-pick preferences.
   - `panelWindowId` — the browser's ID for the separate panel window, held in
     memory until the browser closes.
+- **`sidePanel`** (Chrome only) — lets the extension show its own interface in
+  the side panel when you click "Open in side panel".
 
 ## Data retention and deletion
 

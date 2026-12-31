@@ -98,6 +98,7 @@ The site in `sites/` is a separate npm project. Run these from `sites/`, after `
 |-----------|---------|
 | `activeTab` | Access the active tab for element picking |
 | `storage` | Persist recent locator history |
+| `sidePanel` (Chrome only) | Show the popup interface in the side panel when the user asks |
 | `<all_urls>` content script | Listen for the picker toggle on supported pages; page inspection begins only after explicit activation |
 
 ### Supported Test ID Attributes
