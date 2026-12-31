@@ -83,7 +83,7 @@ jobs:
       # Advisory only: dev-only advisories without a compatible fix keep this non-zero. See docs/BACKLOG.md.
       - run: npm audit --audit-level=high
         continue-on-error: true
-      # Firefox manifest transform + AMO validity — release signs from this build.
+      # Firefox manifest transform + AMO validity — this build is what gets uploaded to AMO.
       - run: npm run build:firefox
       - run: npx web-ext lint --source-dir=dist-firefox
 
