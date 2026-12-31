@@ -15,6 +15,7 @@ paths:
 - Role `.nth(N)`: only when role alone matches >1 visible element and index ≤ 5. Exempt from the role-only dedupe in `score.ts` — it is the recourse when role+name is not unique.
 - Never emit `getByLabel`: a labelled control normally wins as role + name, and for a picked label it resolves to the control instead. `LocatorStrategy` keeps the member only for stored history.
 - Changing `SCORE` fails cases in `tests/engine/locator.spec.ts` by design. Decide per case whether the new winner is intended — never paste actual output back in to go green.
+- Strategy order changed → update `sites/src/data/demo.ts` and the priority table in `docs/BUILD-FROM-SOURCE.md`.
 
 ## Uniqueness
 
@@ -34,4 +35,3 @@ paths:
 ## Test-ID attributes
 
 - `getByTestId` only for `data-testid`. `data-test-id` / `data-cy` → `locator(css)`.
-- Non-unique `data-testid` → `findChainedTestId` scopes via a parent `data-testid`.
