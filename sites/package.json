@@ -14,11 +14,11 @@
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@starwind-ui/astro": "1.6.0",
-    "@tabler/icons": "3.62.0",
+    "@tabler/icons": "3.63.0",
     "@tailwindcss/vite": "4.3.5",
-    "astro": "7.5.3",
+    "astro": "7.5.4",
     "tailwind-merge": "3.7.3",
-    "tailwind-variants": "4.1.0",
+    "tailwind-variants": "4.2.2",
     "tailwindcss": "4.3.5"
   },
   "overrides": {
