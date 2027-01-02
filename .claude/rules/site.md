@@ -11,8 +11,8 @@ paths:
 - Served from `/Pickwright` (GitHub Pages) and `/` (Vercel) → start asset and internal links with `BASE` (`src/base.ts`); hard-coded `/assets/...` breaks only the Pages build. Home-section links → `${BASE}/#id`, never bare `#id`, which breaks on `/changelog/`. Base or link change → build with both bases (commands in `docs/BUILD-FROM-SOURCE.md`).
 - New page → pass `path` to `Base.astro` with a trailing slash and no leading one (`path="about/"`), or its canonical URL is wrong; without `path` it canonicalizes to the home page.
 - Never move `og.png` (store listings link it) or the README banner in `sites/public/assets/`.
-- Astro bump → match `engines.node` in `sites/package.json` to Astro's own.
-- `overrides` in `sites/package.json` force patched `css-select` / `css-what`. Remove once `svgo` itself depends on patched versions.
+- Astro bump → match `engines.node` in root `package.json` to Astro's own.
+- `overrides` in root `package.json` force patched `css-select` / `css-what` for `svgo`. Remove once `svgo` itself depends on patched versions.
 - After a release: add `src/data/changelog/v<version>.md` with `date: September 30, 2026` style frontmatter + user-facing notes from the published GitHub release, trimmed to short bullets (one or two sentences each, no paragraphs). Heading and release link are generated.
 
 ## Design

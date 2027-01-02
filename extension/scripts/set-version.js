@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Sync a release version into package.json, src/manifest.json, and package-lock.json.
-// Usage: node scripts/set-version.js <version>   (a leading "v" is stripped)
+// Sync a release version into extension/package.json, extension/src/manifest.json, and root package-lock.json.
+// Usage: node extension/scripts/set-version.js <version>   (a leading "v" is stripped)
 const fs = require('fs');
 const path = require('path');
 
@@ -12,20 +12,23 @@ function normalizeVersion(raw) {
   return version;
 }
 
-// package-lock.json (lockfileVersion 3) repeats the version in two places.
+// Root workspace lockfile (lockfileVersion 3) tracks the extension version under packages.extension.
 function setVersion(version, { packageJsonPath, manifestJsonPath, packageLockJsonPath }) {
-  for (const file of [packageJsonPath, manifestJsonPath]) {
-    const json = JSON.parse(fs.readFileSync(file, 'utf8'));
-    json.version = version;
-    fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
+  const lockJson = JSON.parse(fs.readFileSync(packageLockJsonPath, 'utf8'));
+  if (!lockJson.packages || !lockJson.packages.extension) {
+    throw new Error(`Missing packages.extension entry in ${packageLockJsonPath}`);
   }
 
-  const lockJson = JSON.parse(fs.readFileSync(packageLockJsonPath, 'utf8'));
-  lockJson.version = version;
-  if (lockJson.packages && lockJson.packages['']) {
-    lockJson.packages[''].version = version;
+  const updates = [packageJsonPath, manifestJsonPath].map((file) => {
+    const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+    json.version = version;
+    return [file, json];
+  });
+
+  lockJson.packages.extension.version = version;
+  for (const [file, json] of [...updates, [packageLockJsonPath, lockJson]]) {
+    fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
   }
-  fs.writeFileSync(packageLockJsonPath, JSON.stringify(lockJson, null, 2) + '\n');
 }
 
 module.exports = { normalizeVersion, setVersion };
@@ -48,11 +51,11 @@ if (require.main === module) {
   const files = {
     packageJsonPath: path.resolve(__dirname, '../package.json'),
     manifestJsonPath: path.resolve(__dirname, '../src/manifest.json'),
-    packageLockJsonPath: path.resolve(__dirname, '../package-lock.json'),
+    packageLockJsonPath: path.resolve(__dirname, '../../package-lock.json'),
   };
 
   setVersion(version, files);
-  console.log(`Updated package.json → ${version}`);
-  console.log(`Updated manifest.json → ${version}`);
+  console.log(`Updated extension/package.json → ${version}`);
+  console.log(`Updated extension/src/manifest.json → ${version}`);
   console.log(`Updated package-lock.json → ${version}`);
 }

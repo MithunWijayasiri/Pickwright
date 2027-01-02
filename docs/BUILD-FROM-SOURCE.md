@@ -6,12 +6,12 @@ Most users should install Pickwright from the [Releases page](https://github.com
 
 ```bash
 git clone https://github.com/MithunWijayasiri/Pickwright.git
-cd Pickwright/extension
+cd Pickwright
 npm ci
 npm run build:chrome
 ```
 
-This produces the Chrome unpacked extension in `extension/dist/`. Build Firefox separately with `npm run build:firefox`; its unpacked extension is in `extension/dist-firefox/`. Run every `npm` and `npx` command on this page from `extension/`, except those under [Website](#website).
+This produces the Chrome unpacked extension in `extension/dist/`. Build Firefox separately with `npm run build:firefox`; its unpacked extension is in `extension/dist-firefox/`. Run every `npm` and `npx` command on this page from the repo root.
 
 ## Step 2 — Load into Chrome
 
@@ -40,7 +40,7 @@ Build with `npm run build:firefox` before loading the extension.
 
 ### Prerequisites
 
-- Node.js 22.12+ (22.23.4+ for the [website](#website))
+- Node.js 22.23.4+
 - npm 9+
 
 ### Commands
@@ -82,13 +82,13 @@ The test runs Chromium in headed mode using a persistent profile, mounts the unp
 
 ### Website
 
-The site in `sites/` is a separate npm project. Run these from `sites/`, after `npm ci` there.
+The site in `sites/` is an npm workspace under the root `package.json`. Run these from the repo root, after `npm ci`.
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Dev server → `http://localhost:4321` |
-| `npm run build` | Build → `sites/dist/`, with the root base Vercel uses |
-| `SITE_BASE=/Pickwright npm run build` | Build as GitHub Pages serves it. In Git Bash, put `MSYS_NO_PATHCONV=1` in front |
+| `npm run dev:site` | Dev server → `http://localhost:4321` |
+| `npm run build:site` | Build → `sites/dist/`, with the root base Vercel uses |
+| `SITE_BASE=/Pickwright npm run build:site` | Build as GitHub Pages serves it. In Git Bash, put `MSYS_NO_PATHCONV=1` in front |
 
 ## Configuration
 

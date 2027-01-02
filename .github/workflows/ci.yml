@@ -50,7 +50,7 @@ jobs:
               .github/ISSUE_TEMPLATE/* | .github/FUNDING.yml | .github/codecov.yml | .github/dependabot.yml) ;;
               .github/workflows/release.yml) ;;
               # Static checks only.
-              extension/scripts/* | extension/.oxlintrc.json | extension/.prettierrc) check=true ;;
+              extension/scripts/* | extension/.oxlintrc.json | .prettierrc) check=true ;;
               # One browser only.
               extension/tests/firefox/*) check=true firefox=true ;;
               extension/tests/engine/* | extension/tests/extension.spec.ts) check=true chrome=true ;;
@@ -65,16 +65,13 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.check != 'false' }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: extension
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       # tsc --noEmit + oxlint + prettier --check + scripts/ unit tests; same command as local `npm run check`.
       - run: npm run check
@@ -85,23 +82,20 @@ jobs:
         continue-on-error: true
       # Firefox manifest transform + AMO validity — this build is what gets uploaded to AMO.
       - run: npm run build:firefox
-      - run: npx web-ext lint --source-dir=dist-firefox
+      - run: npx web-ext lint --source-dir=extension/dist-firefox
 
   e2e-chrome:
     name: E2E Chrome
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.chrome != 'false' }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: extension
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       # Chromium + system deps; the test fixtures auto-add --headless=new when CI is set.
       - run: npx playwright install --with-deps chromium
@@ -124,16 +118,13 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.firefox != 'false' }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: extension
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       # Uses the Firefox preinstalled on the runner; headless when CI is set.
       - name: Run Firefox E2E suite
@@ -144,18 +135,15 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.site != 'false' }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: sites
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: sites/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       # Same base path as the Pages workflow.
-      - run: npm run build
+      - run: npm run build:site
         env:
           SITE_BASE: /Pickwright

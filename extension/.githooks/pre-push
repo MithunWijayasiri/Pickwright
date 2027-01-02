@@ -1,2 +1,2 @@
 #!/bin/sh
-cd extension && npm run check
+npm run check

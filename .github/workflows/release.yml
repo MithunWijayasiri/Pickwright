@@ -13,10 +13,6 @@ concurrency: release
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: extension
-
 jobs:
   version:
     name: Check version
@@ -31,10 +27,9 @@ jobs:
         run: |
           fail() { echo "::error::$1"; exit 1; }
           [ "$GITHUB_REF" = refs/heads/master ] || fail "Run this workflow from master, not $GITHUB_REF."
-          # package-lock.json repeats the version in two places.
-          version=$(jq -rs '[.[] | .version, (.packages[""].version // empty)] | unique | join(" ")' \
-            package.json src/manifest.json package-lock.json)
-          [[ "$version" != *" "* ]] || fail "package.json, src/manifest.json and package-lock.json versions differ: $version. Run npm run set-version in a PR."
+          version=$(jq -rs '[.[0].version, .[1].version, (.[2].packages.extension.version // "MISSING")] | unique | join(" ")' \
+            extension/package.json extension/src/manifest.json package-lock.json)
+          [[ "$version" != *" "* ]] || fail "extension/package.json, extension/src/manifest.json and package-lock.json versions differ: $version. Run npm run set-version in a PR."
           tag=$(git ls-remote origin "refs/tags/v$version")
           [ -z "$tag" ] || fail "Tag v$version already exists. Merge a version PR first, see docs/RELEASE.md."
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -49,7 +44,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       # Chromium + system deps; the test fixtures auto-add --headless=new when CI is set.
       - run: npx playwright install --with-deps chromium
@@ -66,7 +61,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       # Uses the Firefox preinstalled on the runner; headless when CI is set.
       - name: Run Firefox E2E suite
@@ -84,8 +79,6 @@ jobs:
       # "Re-run failed jobs" skips the version check, so an old run could overwrite a release.
       - name: Refuse re-runs
         if: ${{ github.run_attempt != 1 }}
-        # Runs before checkout, so extension/ does not exist yet.
-        working-directory: .
         run: |
           echo "::error::Do not re-run a release. Start a new run from master."
           exit 1
@@ -94,7 +87,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
 
       - name: Build Chrome package
@@ -103,8 +96,10 @@ jobs:
         run: npm run build:firefox
 
       - name: Zip Chrome package
+        working-directory: extension
         run: cd dist && zip -r "../pickwright-chrome-v$VERSION.zip" . && cd ..
       - name: Zip Firefox package
+        working-directory: extension
         run: cd dist-firefox && zip -r "../pickwright-firefox-v$VERSION.zip" . && cd ..
 
       # Publishing the release creates the tag at target_commitish.
