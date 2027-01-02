@@ -4,7 +4,6 @@
   "description": "Chrome extension to pick page elements and generate Playwright-friendly locators",
   "private": true,
   "scripts": {
-    "prepare": "git config core.hooksPath extension/.githooks || exit 0",
     "build": "webpack --mode production",
     "build:chrome": "cross-env TARGET=chrome OUT_DIR=dist webpack --mode production",
     "build:firefox": "cross-env TARGET=firefox OUT_DIR=dist-firefox webpack --mode production",
@@ -34,7 +33,6 @@
     "mini-css-extract-plugin": "^2.9.0",
     "monocart-coverage-reports": "^3.3.2",
     "oxlint": "^1.99.0",
-    "prettier": "^3.10.3",
     "selenium-webdriver": "^4.55.0",
     "ts-loader": "^10.0.0",
     "typescript": "^7.1.2",

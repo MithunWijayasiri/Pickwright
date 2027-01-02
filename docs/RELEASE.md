@@ -9,7 +9,7 @@ The Firefox add-on identity (`browser_specific_settings.gecko.id`) and data-coll
 
 ## Cutting a release
 
-1. Version PR: `npm run set-version <version>` from `extension/` (syncs `package.json`, `src/manifest.json`, `package-lock.json`), merge to `master`.
+1. Version PR: `npm run set-version <version>` from repo root (syncs `extension/package.json`, `extension/src/manifest.json`, and `package-lock.json`), merge to `master`.
 2. **Actions → Release → Run workflow** on `master`. The workflow will:
    - stop if not run from `master`, the three files' versions differ, or tag `v<version>` exists
    - run the E2E suite (gate — release is skipped if it fails)
@@ -28,5 +28,5 @@ The Firefox add-on identity (`browser_specific_settings.gecko.id`) and data-coll
 - Run failed → check the Releases page first; a re-run is refused.
   - Release published → it is complete, continue with step 3 (stores), then step 4 (changelog PR).
   - Not published → delete any leftover draft release, then start a new run.
-- Local build equivalents, from `extension/`: `npm run build:chrome`, `npm run build:firefox`,
+- Local build equivalents, from repo root: `npm run build:chrome`, `npm run build:firefox`,
   `npm run set-version <version>`.

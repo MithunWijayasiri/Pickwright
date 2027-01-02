@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Sync a release version into package.json, src/manifest.json, and package-lock.json.
-// Usage: node scripts/set-version.js <version>   (a leading "v" is stripped)
+// Sync a release version into extension/package.json, extension/src/manifest.json, and root package-lock.json.
+// Usage: node extension/scripts/set-version.js <version>   (a leading "v" is stripped)
 const fs = require('fs');
 const path = require('path');
 
@@ -12,7 +12,7 @@ function normalizeVersion(raw) {
   return version;
 }
 
-// package-lock.json (lockfileVersion 3) repeats the version in two places.
+// Root workspace lockfile (lockfileVersion 3) tracks the extension version under packages.extension.
 function setVersion(version, { packageJsonPath, manifestJsonPath, packageLockJsonPath }) {
   for (const file of [packageJsonPath, manifestJsonPath]) {
     const json = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -21,10 +21,10 @@ function setVersion(version, { packageJsonPath, manifestJsonPath, packageLockJso
   }
 
   const lockJson = JSON.parse(fs.readFileSync(packageLockJsonPath, 'utf8'));
-  lockJson.version = version;
-  if (lockJson.packages && lockJson.packages['']) {
-    lockJson.packages[''].version = version;
+  if (!lockJson.packages || !lockJson.packages.extension) {
+    throw new Error(`Missing packages.extension entry in ${packageLockJsonPath}`);
   }
+  lockJson.packages.extension.version = version;
   fs.writeFileSync(packageLockJsonPath, JSON.stringify(lockJson, null, 2) + '\n');
 }
 
@@ -48,11 +48,11 @@ if (require.main === module) {
   const files = {
     packageJsonPath: path.resolve(__dirname, '../package.json'),
     manifestJsonPath: path.resolve(__dirname, '../src/manifest.json'),
-    packageLockJsonPath: path.resolve(__dirname, '../package-lock.json'),
+    packageLockJsonPath: path.resolve(__dirname, '../../package-lock.json'),
   };
 
   setVersion(version, files);
-  console.log(`Updated package.json → ${version}`);
-  console.log(`Updated manifest.json → ${version}`);
+  console.log(`Updated extension/package.json → ${version}`);
+  console.log(`Updated extension/src/manifest.json → ${version}`);
   console.log(`Updated package-lock.json → ${version}`);
 }
