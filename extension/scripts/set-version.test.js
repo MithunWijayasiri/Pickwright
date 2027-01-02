@@ -58,5 +58,13 @@ test('setVersion throws if packages.extension is missing from package-lock.json'
     /Missing packages\.extension/,
   );
 
+  assert.equal(JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')).version, '0.4.0');
+  assert.equal(JSON.parse(fs.readFileSync(manifestJsonPath, 'utf8')).version, '0.4.0');
+  assert.deepEqual(JSON.parse(fs.readFileSync(packageLockJsonPath, 'utf8')), {
+    name: 'pickwright-workspace',
+    lockfileVersion: 3,
+    packages: { '': { name: 'pickwright-workspace' } },
+  });
+
   fs.rmSync(dir, { recursive: true, force: true });
 });

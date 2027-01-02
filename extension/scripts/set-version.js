@@ -14,18 +14,21 @@ function normalizeVersion(raw) {
 
 // Root workspace lockfile (lockfileVersion 3) tracks the extension version under packages.extension.
 function setVersion(version, { packageJsonPath, manifestJsonPath, packageLockJsonPath }) {
-  for (const file of [packageJsonPath, manifestJsonPath]) {
-    const json = JSON.parse(fs.readFileSync(file, 'utf8'));
-    json.version = version;
-    fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
-  }
-
   const lockJson = JSON.parse(fs.readFileSync(packageLockJsonPath, 'utf8'));
   if (!lockJson.packages || !lockJson.packages.extension) {
     throw new Error(`Missing packages.extension entry in ${packageLockJsonPath}`);
   }
+
+  const updates = [packageJsonPath, manifestJsonPath].map((file) => {
+    const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+    json.version = version;
+    return [file, json];
+  });
+
   lockJson.packages.extension.version = version;
-  fs.writeFileSync(packageLockJsonPath, JSON.stringify(lockJson, null, 2) + '\n');
+  for (const [file, json] of [...updates, [packageLockJsonPath, lockJson]]) {
+    fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
+  }
 }
 
 module.exports = { normalizeVersion, setVersion };
